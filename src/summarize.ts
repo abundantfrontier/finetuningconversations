@@ -6,15 +6,8 @@ export interface Settings {
   dedupe: boolean;
 }
 
-export const DROP_REASONS = {
-  unrecognized: 'Not readable as a conversation',
-  empty: 'Empty',
-  no_pair: 'No user turn followed by an assistant reply',
-  duplicate: 'Exact duplicate',
-  too_short: 'Shorter than the minimum length',
-  too_long: 'Longer than the maximum length',
-} as const;
-export type DropReason = keyof typeof DROP_REASONS;
+export const DROP_REASONS = ['unrecognized', 'empty', 'no_pair', 'duplicate', 'too_short', 'too_long'] as const;
+export type DropReason = (typeof DROP_REASONS)[number];
 
 export interface Bin { lo: number; hi: number; label: string; count: number }
 

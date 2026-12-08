@@ -70,7 +70,7 @@ describe('counting', () => {
   it('refuses plain text, since only conversation-form data counts', () => {
     const p = parseFile('notes.txt', 'Some prose about the product.');
     expect(p.ok).toBe(false);
-    expect(p.message).toMatch(/not conversations/);
+    expect(p.message?.[0].key).toBe('msg.plainText');
   });
 
   it('reads the bundled samples', () => {
@@ -78,6 +78,12 @@ describe('counting', () => {
       const s = run(f, readFileSync(`public/samples/${f}`, 'utf8'));
       expect(s.usable, f).toBeGreaterThan(10);
     }
+  });
+
+  it('counts all 100 demo conversations within the Qwen3-0.6B sprint limit of 384 tokens', () => {
+    const s = run('crbds-2026.jsonl', readFileSync('public/samples/crbds-2026.jsonl', 'utf8'), { minTokens: 16, maxTokens: 384, dedupe: true });
+    expect(s.found).toBe(100);
+    expect(s.usable).toBe(100);
   });
 
   it('projects a sample onto the full dataset', () => {

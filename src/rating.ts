@@ -18,8 +18,9 @@ export interface Rating {
   /** At or above this: green. */
   green: number;
   bandLabel: string;
-  /** Set when short conversations pulled the rating down a level. */
-  downgraded?: string;
+  /** True when short conversations pulled the rating down a level. */
+  downgraded: boolean;
+  minMedianTokens: number;
 }
 
 export function rate(
@@ -35,12 +36,12 @@ export function rate(
   const red = Math.round(band.red * mult);
   const green = Math.round(band.green * mult);
   let level: Level = count < red ? 'red' : count < green ? 'yellow' : 'green';
-  let downgraded: string | undefined;
+  let downgraded = false;
   if (count > 0 && medianTokens < cfg.minMedianTokens && level !== 'red') {
     level = level === 'green' ? 'yellow' : 'red';
-    downgraded = `Rated one level lower because the median conversation is only ${medianTokens} tokens (under ${cfg.minMedianTokens}); very short examples teach the model little.`;
+    downgraded = true;
   }
-  return { level, red, green, bandLabel: band.label, downgraded };
+  return { level, red, green, bandLabel: band.label, downgraded, minMedianTokens: cfg.minMedianTokens };
 }
 
 /** Parse "7", "7B", "350M", "1.5b" or "70e9" into billions of parameters. */

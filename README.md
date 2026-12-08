@@ -7,6 +7,21 @@ red / yellow / green rating of whether that is enough for your target model's si
 
 Everything runs in the browser. Files are never uploaded.
 
+## Features
+
+- **Beginner help:** a "New to fine-tuning?" primer, and a "What does this mean?" explanation under every option and result.
+- **7 languages:** English (default), 中文, हिन्दी, Español, Français, العربية (right-to-left) and বাংলা. All strings live in
+  [`src/i18n/`](src/i18n/); `en.ts` is the source and the other files must have the same keys (the type checker enforces it).
+  The translations were machine-written: have a native speaker review them.
+- **Light / dark / system theme**, light by default, remembered per browser.
+- **Costa Rica Big Data School demo:** one click loads 100 conversations about CRBDS 2026
+  ([`public/samples/crbds-2026.jsonl`](public/samples/crbds-2026.jsonl), facts from the
+  [bigdata2026](https://github.com/abundantfrontier/bigdata2026) event data) and fills in the settings of the school's
+  Qwen3-0.6B CPU sprint: 0.6B parameters, LoRA, domain task, 16–384 tokens.
+- **Prompts to have a generative AI write a dataset:** six copy-ready prompts (fact sheet, system prompt, JSONL
+  conversations, paraphrases, boundary examples, quality check) filled in with your topic and audience.
+- **Meter without data:** before you load anything, the meter shows the suggested counts for the selected model.
+
 ## What counts
 
 Only data that is already in conversation form is counted:

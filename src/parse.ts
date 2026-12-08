@@ -1,15 +1,5 @@
 import Papa from 'papaparse';
-import type { ColumnMapping, Conversation, FileKind, FormatId, ParseResult, Role, Turn } from './types';
-
-export const FORMAT_LABELS: Record<FormatId, string> = {
-  'openai-messages': 'Chat messages (role / content)',
-  sharegpt: 'ShareGPT (from / value)',
-  alpaca: 'Instruction / input / output (Alpaca-style)',
-  'prompt-response': 'Prompt / response pairs',
-  'csv-paired': 'Table with prompt and response columns',
-  'csv-long': 'Table with one message per row',
-  'csv-messages-column': 'Table with a JSON messages column',
-};
+import type { ColumnMapping, Conversation, FileKind, FormatId, Msg, ParseResult, Role, Turn } from './types';
 
 const ROLE_MAP: Record<string, Role> = {
   system: 'system',
@@ -140,15 +130,17 @@ function fromRecords(records: unknown[], fileKind: FileKind, parseErrors: number
     return res.conv;
   });
   const ok = formats.length > 0;
-  let message: string | undefined;
+  let message: Msg[] | undefined;
   if (!ok) {
     const first = records.find((r) => r && typeof r === 'object');
     const keys = first && !Array.isArray(first) ? Object.keys(first as object).slice(0, 12).join(', ') : '';
     message = records.length
-      ? `None of the ${records.length.toLocaleString()} records look like conversations.` +
-        (keys ? ` Fields found: ${keys}.` : '') +
-        ' Expected fields such as messages, conversations, instruction/output or prompt/response.'
-      : 'No records were found in this file.';
+      ? [
+          { key: 'msg.notConversations', params: { n: records.length } },
+          ...(keys ? [{ key: 'msg.fieldsFound', params: { keys } }] : []),
+          { key: 'msg.expected' },
+        ]
+      : [{ key: 'msg.noRecords' }];
   }
   return { ok, fileKind, format: majority(formats), records: records.length, conversations, message, parseErrors };
 }
@@ -236,7 +228,7 @@ export function parseTable(text: string, fileKind: 'csv' | 'tsv', mapping?: Colu
   if (!m) {
     return {
       ...base, ok: false, conversations: rows.map(() => null),
-      message: `Couldn't tell which columns hold the prompt and the response (columns: ${columns.slice(0, 12).join(', ')}). Map them below.`,
+      message: [{ key: 'msg.mapColumns', params: { columns: columns.slice(0, 12).join(', ') } }],
     };
   }
 
@@ -274,9 +266,7 @@ export function parseFile(name: string, text: string, mapping?: ColumnMapping): 
     default:
       return {
         ok: false, fileKind: 'text', records: 0, conversations: [], parseErrors: 0,
-        message:
-          'This looks like plain text, not conversations. This tool only counts data that is already in conversation form: ' +
-          'JSONL/JSON chat records, or a CSV/TSV with prompt and response columns. Convert the text into question/answer pairs first.',
+        message: [{ key: 'msg.plainText' }],
       };
   }
 }

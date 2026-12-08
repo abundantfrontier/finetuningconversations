@@ -15,6 +15,9 @@ export type ColumnMapping =
   | { kind: 'paired'; prompt: string; response: string; context?: string; system?: string }
   | { kind: 'long'; id: string; role: string; content: string };
 
+/** A translatable message: an i18n key plus its placeholder values. */
+export interface Msg { key: string; params?: Record<string, string | number> }
+
 export type FileKind = 'jsonl' | 'json' | 'csv' | 'tsv' | 'text';
 
 export interface ParseResult {
@@ -29,7 +32,7 @@ export interface ParseResult {
   columns?: string[];
   mapping?: ColumnMapping;
   /** Explanation shown when the file is not in conversation form. */
-  message?: string;
+  message?: Msg[];
   parseErrors: number;
 }
 

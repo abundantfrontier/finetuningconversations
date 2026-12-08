@@ -1,14 +1,14 @@
 import './styles.css';
-import { attachTooltips, histogramSVG, LEVEL_TEXT, meterSVG } from './charts';
-import { FORMAT_LABELS } from './parse';
+import { attachTooltips, histogramSVG, levelLabel, meterSVG } from './charts';
+import { fmt, getLang, isLang, LANGS, setLang, t } from './i18n';
 import { parseParams, rate, type Method, type Rating, type Task } from './rating';
-import { DROP_REASONS, project, summarize, type DropReason, type Settings, type Summary } from './summarize';
+import { DROP_REASONS, project, summarize, type Settings, type Summary } from './summarize';
 import type { ColumnMapping, Conversation, Item, ParseResult } from './types';
 import type { WorkerMessage } from './worker';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const fmt = (n: number) => Math.round(n).toLocaleString();
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const input = (id: string) => $<HTMLInputElement>(id);
 
 interface Loaded {
   file: File;
@@ -19,6 +19,39 @@ interface Loaded {
 }
 let loaded: Loaded | null = null;
 let worker: Worker | null = null;
+let scrollToResults = false;
+
+// ---------- theme (light by default) ----------
+
+type Theme = 'light' | 'dark' | 'system';
+function setTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('theme', theme); } catch { /* private mode */ }
+  document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.themeChoice === theme)),
+  );
+}
+document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((b) =>
+  b.addEventListener('click', () => setTheme(b.dataset.themeChoice as Theme)),
+);
+
+// ---------- language (English by default) ----------
+
+const langSelect = $<HTMLSelectElement>('lang');
+langSelect.innerHTML = LANGS.map((l) => `<option value="${l.code}" lang="${l.locale}">${l.name}</option>`).join('');
+langSelect.addEventListener('change', () => {
+  if (isLang(langSelect.value)) changeLang(langSelect.value);
+});
+
+function changeLang(code: ReturnType<typeof getLang>) {
+  setLang(code);
+  langSelect.value = code;
+  fillGenSteps();
+  renderGen();
+  renderDetection();
+  render();
+  persist();
+}
 
 // ---------- loading ----------
 
@@ -28,16 +61,18 @@ function analyzeFile(file: File, mapping?: ColumnMapping) {
   const status = $('status');
   status.hidden = false;
   status.className = 'status';
-  status.textContent = `Reading ${file.name}…`;
+  status.textContent = t('status.reading', { name: file.name });
   worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
     const m = e.data;
     if (m.type === 'progress') {
+      const stage = t(`stage.${m.stage}`);
       status.textContent = m.total
-        ? `${m.stage}: ${fmt(m.done ?? 0)} of ${fmt(m.total)}`
-        : `${m.stage}…`;
+        ? t('status.progress', { stage, done: fmt(m.done ?? 0), total: fmt(m.total) })
+        : `${stage}…`;
     } else if (m.type === 'error') {
       status.className = 'status error';
-      status.textContent = `Could not read this file: ${m.message}`;
+      status.textContent = t('status.error', { message: m.message });
+      scrollToResults = false;
     } else {
       status.hidden = true;
       loaded = { file, parse: m.parse, preview: m.preview, items: m.items, tokenizer: m.tokenizer };
@@ -45,32 +80,54 @@ function analyzeFile(file: File, mapping?: ColumnMapping) {
       render();
       worker?.terminate();
       worker = null;
+      if (scrollToResults) {
+        scrollToResults = false;
+        $('h-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
   };
   worker.postMessage({ file, mapping });
 }
 
-const fileInput = $<HTMLInputElement>('file');
+const fileInput = input('file');
 fileInput.addEventListener('change', () => fileInput.files?.[0] && analyzeFile(fileInput.files[0]));
 
 const drop = $('drop');
 drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
-['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
 drop.addEventListener('drop', (e) => {
   e.preventDefault();
   const f = (e as DragEvent).dataTransfer?.files?.[0];
   if (f) analyzeFile(f);
 });
 
+async function loadSample(name: string) {
+  const res = await fetch(`${import.meta.env.BASE_URL}samples/${name}`);
+  analyzeFile(new File([await res.blob()], name));
+}
 document.querySelectorAll<HTMLButtonElement>('[data-sample]').forEach((b) =>
-  b.addEventListener('click', async () => {
-    const name = b.dataset.sample!;
-    const res = await fetch(`${import.meta.env.BASE_URL}samples/${name}`);
-    const blob = await res.blob();
-    analyzeFile(new File([blob], name));
-  }),
+  b.addEventListener('click', () => loadSample(b.dataset.sample!)),
 );
+
+/**
+ * Demo: 100 conversations about the Costa Rica Big Data School 2026, with the settings
+ * from the school's Qwen3-0.6B CPU sprint (LoRA, MAX_LEN 384).
+ */
+$('demo').addEventListener('click', () => {
+  input('params').value = '0.6';
+  $<HTMLSelectElement>('unit').value = 'B';
+  $<HTMLSelectElement>('method').value = 'lora';
+  $<HTMLSelectElement>('task').value = 'domain';
+  input('minTokens').value = '16';
+  input('maxTokens').value = '384';
+  input('dedupe').checked = true;
+  input('fullRecords').value = '';
+  ($('sample-scale') as HTMLDetailsElement).open = false;
+  persist();
+  scrollToResults = true;
+  loadSample('crbds-2026.jsonl');
+});
 
 // ---------- detection & column mapping ----------
 
@@ -79,20 +136,22 @@ function renderDetection() {
   const p = loaded.parse;
   const box = $('detect');
   box.hidden = false;
-  const kind = p.fileKind.toUpperCase();
-  let html = `<div class="detected"><strong>${esc(loaded.file.name)}</strong> · ${kind} · ${fmt(p.records)} records`;
-  if (p.format) html += ` · <span class="pill">${esc(FORMAT_LABELS[p.format])}</span>`;
-  if (p.parseErrors) html += ` · <span class="warn-text">${fmt(p.parseErrors)} lines could not be parsed</span>`;
+  let html = `<div class="detected"><strong>${esc(loaded.file.name)}</strong> · ${p.fileKind.toUpperCase()} · ${esc(t('detect.records', { n: fmt(p.records) }))}`;
+  if (p.format) html += ` · <span class="pill-soft">${esc(t(`format.${p.format}`))}</span>`;
+  if (p.parseErrors) html += ` · <span class="warn-text">${esc(t('detect.parseErrors', { n: fmt(p.parseErrors) }))}</span>`;
   html += '</div>';
-  if (p.message) html += `<p class="callout">${esc(p.message)}</p>`;
+  if (p.message?.length) {
+    const text = p.message.map((m) => t(m.key, Object.fromEntries(Object.entries(m.params ?? {}).map(([k, v]) => [k, typeof v === 'number' ? fmt(v) : v])))).join(' ');
+    html += `<p class="callout">${esc(text)}</p>`;
+  }
 
   if (p.columns?.length && p.format !== 'csv-messages-column') html += mappingHTML(p.columns, p.mapping);
 
   if (loaded.preview.length) {
-    html += '<details class="preview"><summary>Preview the first conversations</summary>';
+    html += `<details class="preview"><summary>${esc(t('preview.summary'))}</summary>`;
     for (const c of loaded.preview) {
-      html += '<div class="conv">' + c.turns.map((t) =>
-        `<div class="turn r-${t.role}"><span class="role">${t.role}</span><span class="txt">${esc(t.content) || '<em>(empty)</em>'}</span></div>`).join('') + '</div>';
+      html += '<div class="conv">' + c.turns.map((tn) =>
+        `<div class="turn r-${tn.role}"><span class="role">${tn.role}</span><span class="txt" dir="auto">${esc(tn.content) || `<em>${esc(t('preview.empty'))}</em>`}</span></div>`).join('') + '</div>';
     }
     html += '</details>';
   }
@@ -100,8 +159,7 @@ function renderDetection() {
 
   box.querySelector('#apply-map')?.addEventListener('click', () => {
     const v = (id: string) => (box.querySelector(`#${id}`) as HTMLSelectElement).value;
-    const kindSel = v('map-kind');
-    const mapping: ColumnMapping = kindSel === 'long'
+    const mapping: ColumnMapping = v('map-kind') === 'long'
       ? { kind: 'long', id: v('map-id'), role: v('map-role'), content: v('map-content') }
       : { kind: 'paired', prompt: v('map-prompt'), response: v('map-response'), context: v('map-context') || undefined, system: v('map-system') || undefined };
     analyzeFile(loaded!.file, mapping);
@@ -115,45 +173,76 @@ function renderDetection() {
 
 function mappingHTML(cols: string[], m?: ColumnMapping): string {
   const opts = (sel?: string, optional = false) =>
-    (optional ? '<option value="">(none)</option>' : '') +
+    (optional ? `<option value="">${esc(t('map.none'))}</option>` : '') +
     cols.map((c) => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
   const long = m?.kind === 'long';
   const pm = m?.kind === 'paired' ? m : undefined;
   const lm = m?.kind === 'long' ? m : undefined;
+  const field = (cls: string, id: string, key: string, options: string) =>
+    `<div class="field ${cls}" ${(cls === 'map-long') !== long ? 'hidden' : ''}><label for="${id}">${esc(t(key))}</label><select id="${id}">${options}</select></div>`;
   return `
     <details class="mapping" ${m ? '' : 'open'}>
-      <summary>Column mapping</summary>
+      <summary>${esc(t('map.summary'))}</summary>
       <div class="grid">
-        <label>Layout
+        <div class="field"><label for="map-kind">${esc(t('map.layout'))}</label>
           <select id="map-kind">
-            <option value="paired" ${long ? '' : 'selected'}>One prompt/response pair per row</option>
-            <option value="long" ${long ? 'selected' : ''}>One message per row</option>
+            <option value="paired" ${long ? '' : 'selected'}>${esc(t('map.paired'))}</option>
+            <option value="long" ${long ? 'selected' : ''}>${esc(t('map.long'))}</option>
           </select>
-        </label>
-        <label class="map-paired" ${long ? 'hidden' : ''}>Prompt column<select id="map-prompt">${opts(pm?.prompt)}</select></label>
-        <label class="map-paired" ${long ? 'hidden' : ''}>Response column<select id="map-response">${opts(pm?.response ?? cols[1])}</select></label>
-        <label class="map-paired" ${long ? 'hidden' : ''}>Extra input column<select id="map-context">${opts(pm?.context, true)}</select></label>
-        <label class="map-paired" ${long ? 'hidden' : ''}>System prompt column<select id="map-system">${opts(pm?.system, true)}</select></label>
-        <label class="map-long" ${long ? '' : 'hidden'}>Conversation ID column<select id="map-id">${opts(lm?.id)}</select></label>
-        <label class="map-long" ${long ? '' : 'hidden'}>Role column<select id="map-role">${opts(lm?.role)}</select></label>
-        <label class="map-long" ${long ? '' : 'hidden'}>Message column<select id="map-content">${opts(lm?.content)}</select></label>
+        </div>
+        ${field('map-paired', 'map-prompt', 'map.prompt', opts(pm?.prompt))}
+        ${field('map-paired', 'map-response', 'map.response', opts(pm?.response ?? cols[1]))}
+        ${field('map-paired', 'map-context', 'map.context', opts(pm?.context, true))}
+        ${field('map-paired', 'map-system', 'map.system', opts(pm?.system, true))}
+        ${field('map-long', 'map-id', 'map.id', opts(lm?.id))}
+        ${field('map-long', 'map-role', 'map.role', opts(lm?.role))}
+        ${field('map-long', 'map-content', 'map.content', opts(lm?.content))}
       </div>
-      <button type="button" id="apply-map">Apply mapping</button>
+      <details class="help"><summary>${esc(t('help.toggle'))}</summary><p>${esc(t('help.mapping'))}</p></details>
+      <button type="button" id="apply-map" class="primary">${esc(t('map.apply'))}</button>
     </details>`;
 }
+
+// ---------- prompts to generate a dataset with AI ----------
+
+const GEN_STEPS = ['facts', 'system', 'conversations', 'paraphrase', 'boundaries', 'check'] as const;
+const genStep = $<HTMLSelectElement>('gen-step');
+function fillGenSteps() {
+  const cur = genStep.value || GEN_STEPS[0];
+  genStep.innerHTML = GEN_STEPS.map((s) => `<option value="${s}">${esc(t(`gen.${s}.title`))}</option>`).join('');
+  genStep.value = cur;
+}
+function renderGen() {
+  const topic = input('gen-topic').value.trim() || t('gen.defaultTopic');
+  const audience = input('gen-audience').value.trim() || t('gen.defaultAudience');
+  const count = Math.max(1, parseInt(input('gen-count').value, 10) || 200);
+  $<HTMLTextAreaElement>('gen-text').value = t(`gen.${genStep.value}.text`, { topic, audience, count });
+  $('gen-copied').textContent = '';
+}
+['gen-topic', 'gen-audience', 'gen-count', 'gen-step'].forEach((id) => $(id).addEventListener('input', renderGen));
+$('gen-copy').addEventListener('click', async () => {
+  const ta = $<HTMLTextAreaElement>('gen-text');
+  try {
+    await navigator.clipboard.writeText(ta.value);
+  } catch {
+    ta.select();
+    document.execCommand('copy');
+  }
+  $('gen-copied').textContent = t('gen.copied');
+});
 
 // ---------- settings ----------
 
 function readSettings(): Settings {
   const num = (id: string, d: number) => {
-    const v = parseFloat($<HTMLInputElement>(id).value);
+    const v = parseFloat(input(id).value);
     return Number.isFinite(v) ? v : d;
   };
-  return { minTokens: num('minTokens', 0), maxTokens: num('maxTokens', Infinity), dedupe: $<HTMLInputElement>('dedupe').checked };
+  return { minTokens: num('minTokens', 0), maxTokens: num('maxTokens', Infinity), dedupe: input('dedupe').checked };
 }
 
 function readModel(): { paramsB: number | null; method: Method; task: Task } {
-  const paramsB = parseParams($<HTMLInputElement>('params').value, $<HTMLSelectElement>('unit').value as 'M' | 'B');
+  const paramsB = parseParams(input('params').value, $<HTMLSelectElement>('unit').value as 'M' | 'B');
   $('params-err').hidden = paramsB !== null;
   return { paramsB, method: $<HTMLSelectElement>('method').value as Method, task: $<HTMLSelectElement>('task').value as Task };
 }
@@ -163,7 +252,7 @@ function readModel(): { paramsB: number | null; method: Method; task: Task } {
 );
 document.querySelectorAll<HTMLButtonElement>('[data-params]').forEach((b) =>
   b.addEventListener('click', () => {
-    $<HTMLInputElement>('params').value = b.dataset.params!;
+    input('params').value = b.dataset.params!;
     $<HTMLSelectElement>('unit').value = 'B';
     persist();
     render();
@@ -174,15 +263,20 @@ document.querySelectorAll<HTMLButtonElement>('[data-params]').forEach((b) =>
 const PERSIST = ['minTokens', 'maxTokens', 'fullRecords', 'params', 'unit', 'method', 'task'];
 function persist() {
   const q = new URLSearchParams();
-  for (const id of PERSIST) q.set(id, $<HTMLInputElement>(id).value);
-  q.set('dedupe', $<HTMLInputElement>('dedupe').checked ? '1' : '0');
+  for (const id of PERSIST) q.set(id, input(id).value);
+  q.set('dedupe', input('dedupe').checked ? '1' : '0');
+  if (getLang() !== 'en') q.set('lang', getLang());
   history.replaceState(null, '', `#${q}`);
 }
 function restore() {
   const q = new URLSearchParams(location.hash.slice(1));
-  for (const id of PERSIST) if (q.has(id)) $<HTMLInputElement>(id).value = q.get(id)!;
-  if (q.has('dedupe')) $<HTMLInputElement>('dedupe').checked = q.get('dedupe') === '1';
-  if (q.get('fullRecords')) ($('fullRecords').closest('details') as HTMLDetailsElement).open = true;
+  for (const id of PERSIST) if (q.has(id)) input(id).value = q.get(id)!;
+  if (q.has('dedupe')) input('dedupe').checked = q.get('dedupe') === '1';
+  if (q.get('fullRecords')) ($('sample-scale') as HTMLDetailsElement).open = true;
+  let saved: string | null = null;
+  try { saved = localStorage.getItem('lang'); } catch { /* private mode */ }
+  const lang = q.get('lang') ?? saved;
+  return isLang(lang) ? lang : 'en';
 }
 
 // ---------- results ----------
@@ -190,71 +284,91 @@ function restore() {
 interface Report { summary: Summary; count: number; projected: boolean; rating: Rating | null; paramsB: number | null; method: Method; task: Task; settings: Settings }
 let lastReport: Report | null = null;
 
+const sizeText = (b: number) => (b >= 0.1 ? `${+b.toFixed(2)}B` : `${Math.round(b * 1000)}M`);
+const pct = (a: number, b: number) =>
+  new Intl.NumberFormat(document.documentElement.lang, { style: 'percent', maximumFractionDigits: 1 }).format(b ? a / b : 0);
+
+/** No dataset (or nothing countable): show the meter as a guide for the chosen model. */
+function renderGuide(model: ReturnType<typeof readModel>) {
+  $('hero').hidden = true;
+  $('data-results').hidden = true;
+  $('guide-title').hidden = false;
+  lastReport = null;
+  if (!model.paramsB) {
+    $('meter').innerHTML = `<p class="callout">${esc(t('meter.needParams'))}</p>`;
+    return;
+  }
+  const r = rate(0, model.paramsB, model.method, model.task, Infinity);
+  $('meter').innerHTML = meterSVG(null, r) + `<p class="explain">${esc(t('guide.text', {
+    method: t(model.method === 'lora' ? 'method.loraShort' : 'method.fullShort'),
+    size: sizeText(model.paramsB),
+    red: fmt(r.red),
+    greenMinus: fmt(r.green - 1),
+    green: fmt(r.green),
+  }))}</p>`;
+}
+
 function render() {
   const model = readModel();
-  if (!loaded) return;
-  const nothing = !loaded.parse.ok;
-  $('empty').textContent = nothing
-    ? 'No conversations to count in this file. See the note under Dataset.'
-    : 'Load a dataset to see results.';
+  const nothing = !!loaded && !loaded.parse.ok;
+  $('empty').textContent = nothing ? t('results.nothing') : '';
   $('empty').hidden = !nothing;
-  $('results').hidden = nothing;
-  if (nothing) { lastReport = null; return; }
+  if (!loaded || nothing) { renderGuide(model); return; }
+  $('hero').hidden = false;
+  $('data-results').hidden = false;
+  $('guide-title').hidden = true;
 
   const settings = readSettings();
   const s = summarize(loaded.items, settings);
-  const fullRecords = parseInt($<HTMLInputElement>('fullRecords').value, 10) || 0;
+  const fullRecords = parseInt(input('fullRecords').value, 10) || 0;
   const count = project(s.usable, loaded.parse.records, fullRecords);
   const projected = count !== s.usable;
 
-  $('hero-label').textContent = projected ? 'Projected usable conversations (full dataset)' : 'Usable conversations';
+  $('hero-label').textContent = t(projected ? 'hero.projected' : 'hero.usable');
   $('hero-value').textContent = fmt(count);
   $('hero-sub').textContent = projected
-    ? `${fmt(s.usable)} usable of ${fmt(loaded.parse.records)} records in this sample (${pct(s.usable, loaded.parse.records)}), applied to ${fmt(fullRecords)} records`
-    : `of ${fmt(s.found)} conversations found in ${fmt(loaded.parse.records)} records`;
+    ? t('hero.subSample', { usable: fmt(s.usable), records: fmt(loaded.parse.records), pct: pct(s.usable, loaded.parse.records), full: fmt(fullRecords) })
+    : t('hero.sub', { found: fmt(s.found), records: fmt(loaded.parse.records) });
 
   const rating = model.paramsB ? rate(count, model.paramsB, model.method, model.task, s.medianTokens) : null;
   if (rating) {
-    const sizeTxt = model.paramsB! >= 1 ? `${+model.paramsB!.toFixed(2)}B` : `${Math.round(model.paramsB! * 1000)}M`;
-    const methodTxt = model.method === 'lora' ? 'LoRA' : 'full fine-tuning';
-    const explain = {
-      red: `Too few for ${methodTxt} on a ${sizeTxt} model. Aim for at least ${fmt(rating.red)}, and ${fmt(rating.green)}+ for solid results.`,
-      yellow: `Workable for ${methodTxt} on a ${sizeTxt} model. ${fmt(rating.green)}+ is recommended for solid results.`,
-      green: `Enough for ${methodTxt} on a ${sizeTxt} model (green from ${fmt(rating.green)}). Spend further effort on quality and variety.`,
-    }[rating.level];
+    const explain = t(`explain.${rating.level}`, {
+      method: t(model.method === 'lora' ? 'method.loraShort' : 'method.fullShort'),
+      size: sizeText(model.paramsB!),
+      red: fmt(rating.red),
+      green: fmt(rating.green),
+    });
     $('meter').innerHTML = meterSVG(count, rating) +
-      `<p class="explain">${explain}</p>` +
-      (rating.downgraded ? `<p class="callout">${esc(rating.downgraded)}</p>` : '');
+      `<p class="explain">${esc(explain)}</p>` +
+      (rating.downgraded ? `<p class="callout">${esc(t('rating.downgraded', { median: fmt(s.medianTokens), min: fmt(rating.minMedianTokens) }))}</p>` : '');
   } else {
-    $('meter').innerHTML = '<p class="callout">Enter the model\'s parameter count to see the rating.</p>';
+    $('meter').innerHTML = `<p class="callout">${esc(t('meter.needParams'))}</p>`;
   }
 
   $('kpis').innerHTML = [
-    ['Total tokens', fmt(s.totalTokens)],
-    ['Median length', `${fmt(s.medianTokens)} tok`],
-    ['95th percentile', `${fmt(s.p95Tokens)} tok`],
-    ['Avg turns', s.meanTurns.toFixed(1)],
-  ].map(([k, v]) => `<div class="kpi"><div class="kpi-v">${v}</div><div class="kpi-k">${k}</div></div>`).join('');
+    ['kpi.totalTokens', fmt(s.totalTokens)],
+    ['kpi.median', t('kpi.tok', { n: fmt(s.medianTokens) })],
+    ['kpi.p95', t('kpi.tok', { n: fmt(s.p95Tokens) })],
+    ['kpi.turns', new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(s.meanTurns)],
+  ].map(([k, v]) => `<div class="kpi"><div class="kpi-v">${esc(v)}</div><div class="kpi-k">${esc(t(k))}</div></div>`).join('');
 
   const hist = $('histogram');
   hist.innerHTML = histogramSVG(s.histogram);
   attachTooltips(hist, $('tooltip'));
 
-  const dropped = (Object.keys(DROP_REASONS) as DropReason[]).filter((k) => s.dropped[k]);
+  const dropped = DROP_REASONS.filter((k) => s.dropped[k]);
   $('drops').innerHTML = dropped.length
-    ? dropped.map((k) => `<tr><td>${DROP_REASONS[k]}</td><td>${fmt(s.dropped[k])}</td></tr>`).join('')
-    : '<tr><td>Nothing was filtered out.</td><td></td></tr>';
+    ? dropped.map((k) => `<tr><td>${esc(t(`drop.${k}`))}</td><td>${fmt(s.dropped[k])}</td></tr>`).join('')
+    : `<tr><td>${esc(t('drops.none'))}</td><td></td></tr>`;
 
   const warns: string[] = [];
-  if (s.unknownRoles) warns.push(`${fmt(s.unknownRoles)} usable conversations contain turns with an unrecognized role. Check that roles are user / assistant / system.`);
-  if (loaded.tokenizer === 'approx') warns.push('The tokenizer could not load, so token counts use a 4-characters-per-token estimate.');
-  if (projected && loaded.parse.records < 100) warns.push('The sample has fewer than 100 records, so the projection may be far off.');
+  if (s.unknownRoles) warns.push(t('warn.unknownRoles', { n: fmt(s.unknownRoles) }));
+  if (loaded.tokenizer === 'approx') warns.push(t('warn.approx'));
+  if (projected && loaded.parse.records < 100) warns.push(t('warn.smallSample'));
   $('warnings').innerHTML = warns.map((w) => `<p class="callout">${esc(w)}</p>`).join('');
 
   lastReport = { summary: s, count, projected, rating, ...model, settings };
 }
-
-const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)}%` : '0%');
 
 // ---------- export ----------
 
@@ -270,13 +384,14 @@ function reportJSON() {
   const r = lastReport!;
   return {
     generated: new Date().toISOString(),
+    language: getLang(),
     file: loaded!.file.name,
-    format: loaded!.parse.format ? FORMAT_LABELS[loaded!.parse.format] : null,
+    format: loaded!.parse.format ?? null,
     records: loaded!.parse.records,
     usableConversations: r.summary.usable,
     projectedConversations: r.projected ? r.count : null,
     model: { paramsBillions: r.paramsB, method: r.method, task: r.task },
-    rating: r.rating && { level: r.rating.level, label: LEVEL_TEXT[r.rating.level].label, redBelow: r.rating.red, greenFrom: r.rating.green, note: r.rating.downgraded ?? null },
+    rating: r.rating && { level: r.rating.level, label: levelLabel(r.rating.level), redBelow: r.rating.red, greenFrom: r.rating.green, downgradedForShortConversations: r.rating.downgraded },
     settings: r.settings,
     summary: r.summary,
     tokenizer: loaded!.tokenizer,
@@ -286,29 +401,46 @@ function reportJSON() {
 $('dl-json').addEventListener('click', () => lastReport && download('conversation-estimate.json', JSON.stringify(reportJSON(), null, 2), 'application/json'));
 $('dl-md').addEventListener('click', () => {
   if (!lastReport) return;
-  const j = reportJSON();
   const r = lastReport;
-  const lines = [
-    `# Fine-tuning conversation estimate`,
-    ``,
-    `- **File:** ${j.file} (${j.format ?? 'unrecognized'}, ${fmt(j.records)} records)`,
-    `- **Usable conversations:** ${fmt(j.usableConversations)}` + (j.projectedConversations ? ` (projected ${fmt(j.projectedConversations)} for the full dataset)` : ''),
-    `- **Model:** ${r.paramsB ?? '?'}B parameters, ${r.method === 'lora' ? 'LoRA/QLoRA' : 'full fine-tune'}, task: ${r.task}`,
-    r.rating ? `- **Rating:** ${LEVEL_TEXT[r.rating.level].label} (red below ${fmt(r.rating.red)}, green from ${fmt(r.rating.green)})` : null,
-    r.rating?.downgraded ? `- **Note:** ${r.rating.downgraded}` : '',
-    ``,
-    `## Tokens`,
-    `| Total | Mean | Median | 95th pct | Avg turns |`,
-    `|---|---|---|---|---|`,
+  const p = loaded!.parse;
+  const format = p.format ? t(`format.${p.format}`) : t('report.unrecognized');
+  const lines: (string | null)[] = [
+    `# ${t('report.title')}`,
+    '',
+    `- **${t('report.file')}:** ${loaded!.file.name} (${format}, ${t('report.records', { n: fmt(p.records) })})`,
+    `- **${t('report.usable')}:** ${fmt(r.summary.usable)}` + (r.projected ? ` (${t('report.projected', { n: fmt(r.count) })})` : ''),
+    `- **${t('report.model')}:** ${t('report.modelValue', {
+      size: r.paramsB ? sizeText(r.paramsB) : '?',
+      method: t(r.method === 'lora' ? 'method.lora' : 'method.full'),
+      task: t(`task.${r.task}`),
+    })}`,
+    r.rating ? `- **${t('report.rating')}:** ${t('report.ratingValue', { label: levelLabel(r.rating.level), red: fmt(r.rating.red), green: fmt(r.rating.green) })}` : null,
+    r.rating?.downgraded ? `- **${t('report.note')}:** ${t('rating.downgraded', { median: fmt(r.summary.medianTokens), min: fmt(r.rating.minMedianTokens) })}` : null,
+    '',
+    `## ${t('report.tokens')}`,
+    `| ${t('kpi.totalTokens')} | ${t('report.mean')} | ${t('kpi.median')} | ${t('kpi.p95')} | ${t('kpi.turns')} |`,
+    '|---|---|---|---|---|',
     `| ${fmt(r.summary.totalTokens)} | ${fmt(r.summary.meanTokens)} | ${fmt(r.summary.medianTokens)} | ${fmt(r.summary.p95Tokens)} | ${r.summary.meanTurns.toFixed(1)} |`,
-    ``,
-    `## Filtered out`,
-    ...(Object.keys(DROP_REASONS) as DropReason[]).map((k) => `- ${DROP_REASONS[k]}: ${fmt(r.summary.dropped[k])}`),
-    ``,
-    `Filters: ${r.settings.minTokens}–${r.settings.maxTokens} tokens, duplicates ${r.settings.dedupe ? 'removed' : 'kept'}. Tokenizer: ${j.tokenizer}.`,
-  ].filter((l) => l !== null);
-  download('conversation-estimate.md', lines.join('\n') + '\n', 'text/markdown');
+    '',
+    `## ${t('drops.title')}`,
+    ...DROP_REASONS.map((k) => `- ${t(`drop.${k}`)}: ${fmt(r.summary.dropped[k])}`),
+    '',
+    t('report.filters', {
+      min: fmt(r.settings.minTokens),
+      max: fmt(r.settings.maxTokens),
+      dedupe: t(r.settings.dedupe ? 'report.removed' : 'report.kept'),
+      tokenizer: loaded!.tokenizer,
+    }),
+  ];
+  download('conversation-estimate.md', lines.filter((l) => l !== null).join('\n') + '\n', 'text/markdown');
 });
 
-restore();
-readModel();
+// ---------- start ----------
+
+const startLang = restore();
+setTheme((document.documentElement.dataset.theme as Theme) ?? 'light');
+setLang(startLang);
+langSelect.value = startLang;
+fillGenSteps();
+renderGen();
+render();

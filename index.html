@@ -1,10 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-US" dir="ltr" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fine-Tuning Conversation Estimator</title>
   <meta name="description" content="Estimate how many fine-tuning conversations a dataset holds and whether that is enough for your model size. Runs entirely in your browser." />
+  <script>
+    // Apply the saved theme before first paint. Light is the default.
+    try {
+      var th = localStorage.getItem('theme');
+      document.documentElement.dataset.theme = th === 'dark' || th === 'system' ? th : 'light';
+    } catch (e) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" />
@@ -16,83 +23,154 @@
       <span class="brand-mark" aria-hidden="true">🌾</span>
       <span>Abundant Frontier Institute</span>
     </a>
-    <a class="pill" href="https://github.com/abundantfrontier/finetuningconversations">View on GitHub</a>
+    <div class="bar-tools">
+      <div class="theme-switch" role="group" data-i18n-attr="aria-label:theme.label">
+        <button type="button" data-theme-choice="light" data-i18n-attr="title:theme.light;aria-label:theme.light"><span aria-hidden="true">☀︎</span></button>
+        <button type="button" data-theme-choice="dark" data-i18n-attr="title:theme.dark;aria-label:theme.dark"><span aria-hidden="true">☾</span></button>
+        <button type="button" data-theme-choice="system" data-i18n-attr="title:theme.system;aria-label:theme.system"><span aria-hidden="true">◐</span></button>
+      </div>
+      <label class="lang">
+        <span class="sr-only" data-i18n="nav.language">Language</span>
+        <span aria-hidden="true">🌐</span>
+        <select id="lang"></select>
+      </label>
+      <a class="pill" href="https://github.com/abundantfrontier/finetuningconversations" data-i18n="nav.github">View on GitHub</a>
+    </div>
   </nav>
+
   <main class="page">
     <header class="masthead">
-      <h1>Fine-Tuning <span class="accent">Conversation Estimator</span></h1>
-      <p class="tagline">Know your data before you train</p>
-      <p class="lede">Upload a dataset to count the conversations you can use for fine-tuning, then see whether that is enough for your model's size.</p>
-      <p class="privacy">🔒 Your file is read in this browser tab and is never uploaded anywhere.</p>
+      <h1><span data-i18n="title.line1">Fine-Tuning</span> <span class="accent" data-i18n="title.line2">Conversation Estimator</span></h1>
+      <p class="tagline" data-i18n="tagline">Know your data before you train</p>
+      <p class="lede" data-i18n="lede"></p>
+      <p class="privacy" data-i18n="privacy"></p>
+      <details class="intro">
+        <summary data-i18n="intro.summary">New to fine-tuning? Start here</summary>
+        <div data-i18n-html="intro.bodyHtml"></div>
+      </details>
     </header>
 
     <section class="card" aria-labelledby="h-data">
-      <h2 id="h-data"><span class="step">1</span> Dataset</h2>
+      <h2 id="h-data"><span class="step">1</span> <span data-i18n="step.dataset">Dataset</span></h2>
+
+      <div class="demo">
+        <button type="button" id="demo" class="demo-btn"><span aria-hidden="true">🇨🇷</span> <span data-i18n="demo.button">Try the demo</span></button>
+        <p class="demo-hint" data-i18n="demo.hint"></p>
+      </div>
+
       <label id="drop" class="drop" tabindex="0">
         <input id="file" type="file" accept=".jsonl,.ndjson,.json,.csv,.tsv,.txt" hidden />
-        <span><strong>Drop a file here</strong> or <span class="link">choose one</span></span>
-        <small>JSONL, JSON, CSV or TSV · chat messages, ShareGPT, instruction/output, or prompt/response columns</small>
+        <span data-i18n-html="drop.promptHtml"></span>
+        <small data-i18n="drop.formats"></small>
       </label>
       <div class="samples">
-        <span>Or try a sample:</span>
-        <button type="button" data-sample="chat.jsonl">Chat JSONL</button>
-        <button type="button" data-sample="qa.csv">Q&amp;A CSV</button>
-        <button type="button" data-sample="sharegpt.json">ShareGPT JSON</button>
-        <button type="button" data-sample="notes.txt">Plain text</button>
+        <span data-i18n="samples.label">Or try a sample:</span>
+        <button type="button" data-sample="chat.jsonl" data-i18n="samples.chat">Chat JSONL</button>
+        <button type="button" data-sample="qa.csv" data-i18n="samples.qa">Q&amp;A CSV</button>
+        <button type="button" data-sample="sharegpt.json" data-i18n="samples.sharegpt">ShareGPT JSON</button>
+        <button type="button" data-sample="notes.txt" data-i18n="samples.text">Plain text</button>
       </div>
+      <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.dataset"></p></details>
+
+      <details class="gen" id="gen">
+        <summary data-i18n="gen.summary">No dataset yet? Prompts to have a generative AI write one</summary>
+        <p data-i18n="gen.intro"></p>
+        <div class="grid">
+          <div class="field">
+            <label for="gen-topic" data-i18n="gen.topic">Topic</label>
+            <input id="gen-topic" type="text" data-i18n-attr="placeholder:gen.topicPlaceholder" />
+          </div>
+          <div class="field">
+            <label for="gen-audience" data-i18n="gen.audience">Audience</label>
+            <input id="gen-audience" type="text" data-i18n-attr="placeholder:gen.audiencePlaceholder" />
+          </div>
+          <div class="field">
+            <label for="gen-count" data-i18n="gen.count">Conversations</label>
+            <input id="gen-count" type="number" min="10" step="10" value="200" />
+          </div>
+        </div>
+        <div class="field gen-step">
+          <label for="gen-step" data-i18n="gen.step">Prompt</label>
+          <select id="gen-step"></select>
+        </div>
+        <textarea id="gen-text" class="gen-text" readonly rows="12"></textarea>
+        <div class="gen-actions">
+          <button type="button" id="gen-copy" class="primary" data-i18n="gen.copy">Copy prompt</button>
+          <span id="gen-copied" class="copied" role="status" aria-live="polite"></span>
+        </div>
+        <p class="callout" data-i18n="gen.warning"></p>
+      </details>
+
       <div id="status" class="status" role="status" aria-live="polite" hidden></div>
       <div id="detect" hidden></div>
     </section>
 
     <section class="card" aria-labelledby="h-settings">
-      <h2 id="h-settings"><span class="step">2</span> Filters</h2>
+      <h2 id="h-settings"><span class="step">2</span> <span data-i18n="step.filters">Filters</span></h2>
+      <p class="section-intro" data-i18n="filters.intro"></p>
       <div class="grid">
-        <label>Minimum length (tokens)
+        <div class="field">
+          <label for="minTokens" data-i18n="minTokens.label">Minimum length (tokens)</label>
           <input id="minTokens" type="number" min="0" step="1" value="16" />
-        </label>
-        <label>Maximum length (tokens)
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.minTokens"></p></details>
+        </div>
+        <div class="field">
+          <label for="maxTokens" data-i18n="maxTokens.label">Maximum length (tokens)</label>
           <input id="maxTokens" type="number" min="1" step="1" value="8192" />
-          <small>Usually your training context length.</small>
-        </label>
-        <label class="check">
-          <input id="dedupe" type="checkbox" checked /> Remove exact duplicates
-        </label>
+          <small data-i18n="maxTokens.hint"></small>
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.maxTokens"></p></details>
+        </div>
+        <div class="field">
+          <label class="check"><input id="dedupe" type="checkbox" checked /> <span data-i18n="dedupe.label">Remove exact duplicates</span></label>
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.dedupe"></p></details>
+        </div>
       </div>
-      <details class="sample-scale">
-        <summary>This file is a sample of a larger dataset</summary>
-        <label>Records in the full dataset (lines or rows)
-          <input id="fullRecords" type="number" min="0" step="1" placeholder="e.g. 250000" />
-          <small>The usable rate in this sample is applied to the full count.</small>
-        </label>
+      <details class="sample-scale" id="sample-scale">
+        <summary data-i18n="sample.summary">This file is a sample of a larger dataset</summary>
+        <div class="field">
+          <label for="fullRecords" data-i18n="fullRecords.label">Records in the full dataset</label>
+          <input id="fullRecords" type="number" min="0" step="1" data-i18n-attr="placeholder:fullRecords.placeholder" />
+          <small data-i18n="fullRecords.hint"></small>
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.fullRecords"></p></details>
+        </div>
       </details>
     </section>
 
     <section class="card" aria-labelledby="h-model">
-      <h2 id="h-model"><span class="step">3</span> Target model</h2>
+      <h2 id="h-model"><span class="step">3</span> <span data-i18n="step.model">Target model</span></h2>
       <div class="grid">
-        <label>Parameters
+        <div class="field">
+          <label for="params" data-i18n="params.label">Parameters</label>
           <span class="param-input">
             <input id="params" type="text" inputmode="decimal" value="7" aria-describedby="params-err" />
-            <select id="unit" aria-label="Unit"><option value="B" selected>billion</option><option value="M">million</option></select>
+            <select id="unit" data-i18n-attr="aria-label:unit.aria">
+              <option value="B" selected data-i18n="unit.billion">billion</option>
+              <option value="M" data-i18n="unit.million">million</option>
+            </select>
           </span>
-          <small id="params-err" class="err" hidden>Enter a number such as 7, 1.5 or 350M.</small>
-        </label>
-        <label>Fine-tuning method
+          <small id="params-err" class="err" hidden data-i18n="params.error"></small>
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.params"></p></details>
+        </div>
+        <div class="field">
+          <label for="method" data-i18n="method.label">Fine-tuning method</label>
           <select id="method">
-            <option value="lora" selected>LoRA / QLoRA (adapters)</option>
-            <option value="full">Full fine-tune</option>
+            <option value="lora" selected data-i18n="method.lora">LoRA / QLoRA</option>
+            <option value="full" data-i18n="method.full">Full fine-tune</option>
           </select>
-        </label>
-        <label>What you're teaching
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.method"></p></details>
+        </div>
+        <div class="field">
+          <label for="task" data-i18n="task.label">What you're teaching</label>
           <select id="task">
-            <option value="style">Tone, style or output format</option>
-            <option value="domain" selected>Domain knowledge or a specific task</option>
-            <option value="skill">A new skill or complex reasoning</option>
+            <option value="style" data-i18n="task.style">Style</option>
+            <option value="domain" selected data-i18n="task.domain">Domain</option>
+            <option value="skill" data-i18n="task.skill">Skill</option>
           </select>
-        </label>
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n-html="help.taskHtml"></p></details>
+        </div>
       </div>
-      <div class="chips" role="group" aria-label="Common model sizes">
-        <button type="button" data-params="0.5">0.5B</button>
+      <div class="chips" role="group" data-i18n-attr="aria-label:presets.aria">
+        <button type="button" data-params="0.6">0.6B</button>
         <button type="button" data-params="1">1B</button>
         <button type="button" data-params="3">3B</button>
         <button type="button" data-params="7">7B</button>
@@ -104,39 +182,43 @@
     </section>
 
     <section class="card results" aria-labelledby="h-results">
-      <h2 id="h-results"><span class="step">4</span> Results</h2>
-      <div id="empty" class="empty">Load a dataset to see results.</div>
-      <div id="results" hidden>
-        <div class="hero">
-          <div>
-            <div class="hero-label" id="hero-label">Usable conversations</div>
-            <div class="hero-value" id="hero-value">0</div>
-            <div class="hero-sub" id="hero-sub"></div>
-          </div>
+      <h2 id="h-results"><span class="step">4</span> <span data-i18n="step.results">Results</span></h2>
+      <div id="empty" class="empty" hidden></div>
+      <div id="results">
+        <div class="hero" id="hero" hidden>
+          <div class="hero-label" id="hero-label"></div>
+          <div class="hero-value" id="hero-value">0</div>
+          <div class="hero-sub" id="hero-sub"></div>
         </div>
+        <h3 id="guide-title" data-i18n="guide.title">Suggested number of conversations</h3>
         <div id="meter"></div>
-        <p class="note">ℹ️ Larger models learn from fewer examples, so the thresholds go <em>down</em> as parameter count goes up. They are starting points, not guarantees: 1,000 clean, varied conversations beat 10,000 noisy ones.</p>
+        <p class="note" data-i18n="meter.note"></p>
+        <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n-html="help.meterHtml"></p></details>
 
+        <div id="data-results" hidden>
         <div class="kpis" id="kpis"></div>
+        <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n-html="help.kpiHtml"></p></details>
 
-        <h3>Conversation length</h3>
+        <h3 data-i18n="hist.title">Conversation length</h3>
         <div id="histogram" class="chart"></div>
+        <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.hist"></p></details>
 
-        <h3>Filtered out</h3>
+        <h3 data-i18n="drops.title">Filtered out</h3>
         <table class="drops" id="drops"></table>
+        <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.drops"></p></details>
         <div id="warnings"></div>
 
         <div class="actions">
-          <button type="button" id="dl-md">Download report (Markdown)</button>
-          <button type="button" id="dl-json">Download report (JSON)</button>
+          <button type="button" id="dl-md" class="primary" data-i18n="dl.md">Download report (Markdown)</button>
+          <button type="button" id="dl-json" class="primary" data-i18n="dl.json">Download report (JSON)</button>
+        </div>
         </div>
       </div>
     </section>
 
     <footer class="foot">
-      <p class="foot-brand"><a href="https://abundantfrontier.org/"><span aria-hidden="true">🌾</span> Abundant Frontier Institute</a> · Build SI. Don't just use it.</p>
-      Token counts use the o200k tokenizer and are approximate; other model families may count 10–20% differently.
-      Thresholds live in <code>src/config/thresholds.json</code>.
+      <p class="foot-brand"><a href="https://abundantfrontier.org/"><span aria-hidden="true">🌾</span> Abundant Frontier Institute</a> · <span data-i18n="footer.slogan"></span></p>
+      <p data-i18n="footer.note"></p>
     </footer>
   </main>
   <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
