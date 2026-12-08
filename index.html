@@ -186,11 +186,7 @@
       <p class="section-intro" data-i18n="compute.intro"></p>
       <div class="grid">
         <div class="field">
-          <label for="hw" data-i18n="hw.label">Hardware</label>
-          <select id="hw">
-            <option value="cpu" selected data-i18n="hw.cpu">CPU only</option>
-            <option value="gpu" data-i18n="hw.gpu">GPU</option>
-          </select>
+          <label class="check gpu-check"><input id="useGpu" type="checkbox" /> <span data-i18n="hw.useGpu">Use a GPU</span></label>
           <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.hw"></p></details>
         </div>
         <div class="field hw-cpu">
@@ -227,6 +223,10 @@
           <input id="epochs" type="number" min="1" max="20" step="1" value="2" />
           <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.epochs"></p></details>
         </div>
+      </div>
+      <div class="rerun">
+        <button type="button" id="rerun" class="primary" data-i18n="compute.rerun">Rerun results</button>
+        <span id="rerun-note" class="rerun-note" role="status" aria-live="polite"></span>
       </div>
     </section>
 

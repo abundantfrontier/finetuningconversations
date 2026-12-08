@@ -330,6 +330,11 @@ const hi: Dict = {
   // Meter guide (no dataset loaded)
   'guide.title': 'सुझाई गई बातचीतों की संख्या',
   'guide.text': '{size} मॉडल पर {method} के लिए: {red} से कम बहुत कम है, {red} से {greenMinus} तक चल जाएगा, और {green} या उससे ज़्यादा काफ़ी है। अपना डेटासेट लोड करें और देखें कि वह कहाँ आता है।',
+
+  // GPU checkbox and rerun button
+  'hw.useGpu': 'GPU इस्तेमाल करें',
+  'compute.rerun': 'नतीजे फिर से निकालें',
+  'compute.stale': 'सेटिंग बदल गई हैं। अपडेट करने के लिए “नतीजे फिर से निकालें” दबाएँ।',
 };
 
 export default hi;

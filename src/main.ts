@@ -126,12 +126,13 @@ $('demo').addEventListener('click', () => {
   input('fullRecords').value = '';
   ($('sample-scale') as HTMLDetailsElement).open = false;
   // The school's teams train on CPUs only and must finish in under 3 hours.
-  $<HTMLSelectElement>('hw').value = 'cpu';
+  input('useGpu').checked = false;
   input('cores').value = '8';
   input('ram').value = '16';
   input('hours').value = '3';
   input('epochs').value = '2';
   syncHardwareFields();
+  applyHardware();
   persist();
   scrollToResults = true;
   loadSample('crbds-2026.jsonl');
@@ -255,12 +256,36 @@ function readModel(): { paramsB: number | null; method: Method; task: Task } {
   return { paramsB, method: $<HTMLSelectElement>('method').value as Method, task: $<HTMLSelectElement>('task').value as Task };
 }
 
-['minTokens', 'maxTokens', 'dedupe', 'fullRecords', 'params', 'unit', 'method', 'task', 'hw', 'cores', 'ram', 'gpu', 'gpus', 'hours', 'epochs'].forEach((id) =>
-  $(id).addEventListener('input', () => { syncHardwareFields(); persist(); render(); }),
+['minTokens', 'maxTokens', 'dedupe', 'fullRecords', 'params', 'unit', 'method', 'task'].forEach((id) =>
+  $(id).addEventListener('input', () => { persist(); render(); }),
 );
 
+// Training settings apply only when "Rerun results" is clicked.
+const TRAINING_FIELDS = ['useGpu', 'cores', 'ram', 'gpu', 'gpus', 'hours', 'epochs'];
+TRAINING_FIELDS.forEach((id) =>
+  $(id).addEventListener('input', () => {
+    syncHardwareFields();
+    persist();
+    const stale = JSON.stringify(readHardware()) !== JSON.stringify(appliedHardware);
+    $('rerun').classList.toggle('stale', stale);
+    $('rerun-note').textContent = stale ? t('compute.stale') : '';
+  }),
+);
+$('rerun').addEventListener('click', () => {
+  applyHardware();
+  render();
+  $('h-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+let appliedHardware: ReturnType<typeof readHardware>;
+function applyHardware() {
+  appliedHardware = readHardware();
+  $('rerun').classList.remove('stale');
+  $('rerun-note').textContent = '';
+}
+
 function syncHardwareFields() {
-  const gpu = $<HTMLSelectElement>('hw').value === 'gpu';
+  const gpu = input('useGpu').checked;
   document.querySelectorAll<HTMLElement>('.hw-cpu').forEach((el) => (el.hidden = gpu));
   document.querySelectorAll<HTMLElement>('.hw-gpu').forEach((el) => (el.hidden = !gpu));
 }
@@ -272,7 +297,7 @@ function readHardware(): { hw: Hardware; hours: number; epochs: number } {
   };
   return {
     hw: {
-      kind: $<HTMLSelectElement>('hw').value === 'gpu' ? 'gpu' : 'cpu',
+      kind: input('useGpu').checked ? 'gpu' : 'cpu',
       cores: num('cores', 8, 1),
       ramGB: num('ram', 16, 1),
       gpu: $<HTMLSelectElement>('gpu').value as GpuId,
@@ -299,7 +324,7 @@ function renderCompute(model: ReturnType<typeof readModel>, data: { usable: numb
   const box = $('compute-kpis');
   const text = $('compute-text');
   if (!model.paramsB) { box.innerHTML = ''; text.innerHTML = ''; return null; }
-  const { hw, hours, epochs } = readHardware();
+  const { hw, hours, epochs } = appliedHardware;
   const tokensPerConv = data && data.meanTokens ? data.meanTokens : DEFAULT_TOKENS_PER_CONVERSATION;
   const cap = capacity(hours, tokensPerConv, epochs, model.paramsB, model.method, hw);
   const mem = memoryFit(model.paramsB, model.method, hw);
@@ -337,11 +362,12 @@ document.querySelectorAll<HTMLButtonElement>('[data-params]').forEach((b) =>
 );
 
 /** Keep settings (never data) in the URL hash so a setup can be shared. */
-const PERSIST = ['minTokens', 'maxTokens', 'fullRecords', 'params', 'unit', 'method', 'task', 'hw', 'cores', 'ram', 'gpu', 'gpus', 'hours', 'epochs'];
+const PERSIST = ['minTokens', 'maxTokens', 'fullRecords', 'params', 'unit', 'method', 'task', 'cores', 'ram', 'gpu', 'gpus', 'hours', 'epochs'];
 function persist() {
   const q = new URLSearchParams();
   for (const id of PERSIST) q.set(id, input(id).value);
   q.set('dedupe', input('dedupe').checked ? '1' : '0');
+  q.set('gpu-on', input('useGpu').checked ? '1' : '0');
   if (getLang() !== 'en') q.set('lang', getLang());
   history.replaceState(null, '', `#${q}`);
 }
@@ -349,6 +375,7 @@ function restore() {
   const q = new URLSearchParams(location.hash.slice(1));
   for (const id of PERSIST) if (q.has(id)) input(id).value = q.get(id)!;
   if (q.has('dedupe')) input('dedupe').checked = q.get('dedupe') === '1';
+  input('useGpu').checked = q.get('gpu-on') === '1';
   if (q.get('fullRecords')) ($('sample-scale') as HTMLDetailsElement).open = true;
   let saved: string | null = null;
   try { saved = localStorage.getItem('lang'); } catch { /* private mode */ }
@@ -525,6 +552,7 @@ $('dl-md').addEventListener('click', () => {
 
 const startLang = restore();
 syncHardwareFields();
+applyHardware();
 setTheme((document.documentElement.dataset.theme as Theme) ?? 'light');
 setLang(startLang);
 langSelect.value = startLang;

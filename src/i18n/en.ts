@@ -330,6 +330,11 @@ const en = {
   // Meter guide (no dataset loaded)
   'guide.title': 'Suggested number of conversations',
   'guide.text': 'For {method} on a {size} model: fewer than {red} is too few, {red} to {greenMinus} is workable, and {green} or more is enough. Load a dataset to see where yours falls.',
+
+  // GPU checkbox and rerun button
+  'hw.useGpu': 'Use a GPU',
+  'compute.rerun': 'Rerun results',
+  'compute.stale': 'Settings changed. Click “Rerun results” to update.',
 } as const;
 
 export type Key = keyof typeof en;

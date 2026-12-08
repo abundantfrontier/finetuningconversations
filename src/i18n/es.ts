@@ -330,6 +330,11 @@ const es: Dict = {
   // Meter guide (no dataset loaded)
   'guide.title': 'Número de conversaciones sugerido',
   'guide.text': 'Para {method} en un modelo de {size}: menos de {red} son muy pocas, de {red} a {greenMinus} es aceptable y {green} o más son suficientes. Carga un conjunto de datos para ver dónde queda el tuyo.',
+
+  // GPU checkbox and rerun button
+  'hw.useGpu': 'Usar una GPU',
+  'compute.rerun': 'Recalcular resultados',
+  'compute.stale': 'Cambiaste la configuración. Haz clic en «Recalcular resultados» para actualizar.',
 };
 
 export default es;

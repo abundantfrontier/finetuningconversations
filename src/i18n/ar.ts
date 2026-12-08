@@ -330,6 +330,11 @@ const ar: Dict = {
   // Meter guide (no dataset loaded)
   'guide.title': 'العدد المقترح من المحادثات',
   'guide.text': 'لـ{method} على نموذج بحجم {size}: أقل من {red} قليل جدًا، ومن {red} إلى {greenMinus} مقبول، و{green} أو أكثر كافٍ. حمّل مجموعة بيانات لترى أين تقع بياناتك.',
+
+  // GPU checkbox and rerun button
+  'hw.useGpu': 'استخدام GPU',
+  'compute.rerun': 'إعادة حساب النتائج',
+  'compute.stale': 'تغيّرت الإعدادات. انقر «إعادة حساب النتائج» للتحديث.',
 };
 
 export default ar;

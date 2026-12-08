@@ -330,6 +330,11 @@ const bn: Dict = {
   // Meter guide (no dataset loaded)
   'guide.title': 'প্রস্তাবিত কথোপকথনের সংখ্যা',
   'guide.text': '{size} মডেলে {method}-এর জন্য: {red}-এর কম হলে খুব কম, {red} থেকে {greenMinus} চলনসই, আর {green} বা তার বেশি যথেষ্ট। আপনার ডেটাসেট কোথায় পড়ে দেখতে একটি ডেটাসেট লোড করুন।',
+
+  // GPU checkbox and rerun button
+  'hw.useGpu': 'GPU ব্যবহার করুন',
+  'compute.rerun': 'ফলাফল আবার হিসাব করুন',
+  'compute.stale': 'সেটিং বদলেছে। আপডেট করতে “ফলাফল আবার হিসাব করুন” চাপুন।',
 };
 
 export default bn;

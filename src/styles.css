@@ -279,3 +279,10 @@ h2, h3 { scroll-margin-top: 80px; }
 :root[data-theme="dark"] .kpi .status-yes { color: #53c556; }
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] .kpi .status-yes { color: #53c556; } }
 .kpi-v.small { font-size: 15px; line-height: 1.35; }
+
+.gpu-check { padding-top: 6px; }
+.rerun { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; }
+.rerun-note { font-size: 13px; color: var(--ink-2); }
+#rerun.stale { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 60%, transparent); }
+
+[hidden] { display: none !important; }

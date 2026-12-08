@@ -330,6 +330,11 @@ const fr: Dict = {
   // Meter guide (no dataset loaded)
   'guide.title': 'Nombre de conversations recommandé',
   'guide.text': 'Pour {method} sur un modèle de {size} : moins de {red}, c’est trop peu ; de {red} à {greenMinus}, c’est exploitable ; {green} ou plus, c’est suffisant. Chargez un jeu de données pour voir où se situe le vôtre.',
+
+  // GPU checkbox and rerun button
+  'hw.useGpu': 'Utiliser un GPU',
+  'compute.rerun': 'Relancer le calcul',
+  'compute.stale': 'Les réglages ont changé. Cliquez sur « Relancer le calcul » pour mettre à jour.',
 };
 
 export default fr;

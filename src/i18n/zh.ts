@@ -330,6 +330,11 @@ const zh: Dict = {
   // Meter guide (no dataset loaded)
   'guide.title': '建议的对话数量',
   'guide.text': '在 {size} 模型上使用{method}：少于 {red} 条太少，{red} 到 {greenMinus} 条可以一试，{green} 条或以上足够。加载数据集，看看你的数据落在哪个区间。',
+
+  // GPU checkbox and rerun button
+  'hw.useGpu': '使用 GPU',
+  'compute.rerun': '重新计算结果',
+  'compute.stale': '设置已更改。点击“重新计算结果”进行更新。',
 };
 
 export default zh;
