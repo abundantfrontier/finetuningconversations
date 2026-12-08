@@ -5,12 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fine-Tuning Conversation Estimator</title>
   <meta name="description" content="Estimate how many fine-tuning conversations a dataset holds and whether that is enough for your model size. Runs entirely in your browser." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌾</text></svg>" />
 </head>
 <body>
+  <nav class="brandbar">
+    <a class="brand" href="https://abundantfrontier.org/">
+      <span class="brand-mark" aria-hidden="true">🌾</span>
+      <span>Abundant Frontier Institute</span>
+    </a>
+    <a class="pill" href="https://github.com/abundantfrontier/finetuningconversations">View on GitHub</a>
+  </nav>
   <main class="page">
     <header class="masthead">
-      <h1>Fine-Tuning Conversation Estimator</h1>
+      <h1>Fine-Tuning <span class="accent">Conversation Estimator</span></h1>
+      <p class="tagline">Know your data before you train</p>
       <p class="lede">Upload a dataset to count the conversations you can use for fine-tuning, then see whether that is enough for your model's size.</p>
       <p class="privacy">🔒 Your file is read in this browser tab and is never uploaded anywhere.</p>
     </header>
@@ -19,7 +30,7 @@
       <h2 id="h-data"><span class="step">1</span> Dataset</h2>
       <label id="drop" class="drop" tabindex="0">
         <input id="file" type="file" accept=".jsonl,.ndjson,.json,.csv,.tsv,.txt" hidden />
-        <strong>Drop a file here</strong> or <span class="link">choose one</span>
+        <span><strong>Drop a file here</strong> or <span class="link">choose one</span></span>
         <small>JSONL, JSON, CSV or TSV · chat messages, ShareGPT, instruction/output, or prompt/response columns</small>
       </label>
       <div class="samples">
@@ -123,6 +134,7 @@
     </section>
 
     <footer class="foot">
+      <p class="foot-brand"><a href="https://abundantfrontier.org/"><span aria-hidden="true">🌾</span> Abundant Frontier Institute</a> · Build SI. Don't just use it.</p>
       Token counts use the o200k tokenizer and are approximate; other model families may count 10–20% differently.
       Thresholds live in <code>src/config/thresholds.json</code>.
     </footer>

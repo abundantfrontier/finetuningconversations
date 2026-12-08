@@ -1,14 +1,21 @@
 :root {
-  --plane: #f9f9f9;
+  /* Abundant Frontier Institute brand */
+  --brand: #065f46;        /* emerald, primary */
+  --brand-dark: #064e3b;
+  --gold: #c9a227;
+  --plane: #fafaf9;        /* stone-50 */
   --surface: #ffffff;
-  --ink: #191919;
-  --ink-2: #666666;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --border: rgba(11, 11, 11, 0.10);
-  --accent: #257de0;
-  --accent-soft: #e8f1fc;
-  --series-1: #257de0;
+  --ink: #1c1917;          /* stone-900 */
+  --ink-2: #57534e;        /* stone-600 */
+  --grid: #e7e5e4;
+  --axis: #c4c0bc;
+  --border: rgba(28, 25, 23, 0.10);
+  --accent: #065f46;
+  --accent-soft: #ecfdf5;
+  --on-accent: #ffffff;
+  --series-1: #047857;     /* validated chart step of the brand green */
+  --serif: "Crimson Pro", Georgia, serif;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --good: #0aac23;
   --warning: #fbb315;
   --critical: #dc3c3d;
@@ -17,16 +24,18 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --plane: #0b0b0b;
-    --surface: #191919;
-    --ink: #efefef;
-    --ink-2: #9c9c9c;
-    --grid: #303030;
-    --axis: #474747;
+    --plane: #0c0a09;
+    --surface: #1c1917;
+    --ink: #f5f5f4;
+    --ink-2: #a8a29e;
+    --grid: #2e2a27;
+    --axis: #4a4542;
     --border: rgba(255, 255, 255, 0.10);
-    --accent: #338ced;
-    --accent-soft: #1a2a3d;
-    --series-1: #338ced;
+    --accent: #34d399;
+    --accent-soft: #0f2a22;
+    --on-accent: #062e22;
+    --gold: #d9b84a;
+    --series-1: #10b981;
   }
 }
 
@@ -35,25 +44,46 @@ body {
   margin: 0;
   background: var(--plane);
   color: var(--ink);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 300 15px/1.55 var(--sans);
 }
+strong, b, th, label, summary, button { font-weight: 500; }
+a { color: var(--accent); }
+
+.brandbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px max(20px, calc((100vw - 1100px) / 2));
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 16px; }
+.brand-mark { font-size: 22px; line-height: 1; }
+.pill {
+  background: var(--brand); color: #fff; text-decoration: none;
+  font-size: 14px; font-weight: 500; padding: 7px 16px; border-radius: 9999px;
+}
+.pill:hover { background: var(--brand-dark); }
 .page { max-width: 860px; margin: 0 auto; padding: 32px 20px 48px; }
-.masthead h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
-.lede { margin: 0 0 6px; color: var(--ink-2); font-size: 16px; }
+.masthead { margin-top: 12px; }
+.masthead h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(36px, 6vw, 56px); line-height: 1.05; margin: 0 0 6px; letter-spacing: -0.01em; }
+.masthead .accent { color: var(--accent); display: block; }
+.tagline { font-family: var(--serif); color: var(--gold); font-size: 22px; font-weight: 500; margin: 0 0 14px; }
+.lede { margin: 0 0 6px; color: var(--ink); font-size: 18px; }
 .privacy { margin: 0 0 20px; font-size: 13px; color: var(--ink-2); }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px 22px;
+  border-radius: 16px;
+  padding: 22px 24px;
   margin-bottom: 16px;
 }
-h2 { font-size: 17px; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
+h2 { font-family: var(--serif); font-weight: 600; font-size: 24px; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
 h3 { font-size: 14px; margin: 24px 0 8px; color: var(--ink-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .step {
   display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
-  background: var(--accent); color: #fff; font-size: 13px;
+  background: var(--brand); color: #fff; font-family: var(--sans); font-size: 13px; font-weight: 600;
 }
 
 .drop {
@@ -69,7 +99,10 @@ button, select, input[type="text"], input[type="number"] {
   font: inherit; color: inherit; background: var(--surface);
   border: 1px solid var(--axis); border-radius: 8px; padding: 6px 10px;
 }
-button { cursor: pointer; }
+button { cursor: pointer; border-radius: 9999px; padding: 6px 14px; }
+.actions button, #apply-map { background: var(--brand); color: #fff; border-color: var(--brand); }
+.actions button:hover, #apply-map:hover { background: var(--brand-dark); }
+.chips button:hover, .samples button:hover { background: var(--accent-soft); }
 button:hover { border-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -106,7 +139,7 @@ summary { cursor: pointer; font-size: 14px; color: var(--accent); }
 
 .empty { color: var(--ink-2); font-size: 14px; }
 .hero-label { font-size: 13px; color: var(--ink-2); }
-.hero-value { font-size: 52px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hero-value { font-family: var(--serif); font-size: 64px; font-weight: 600; color: var(--accent); line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .hero-sub { font-size: 13px; color: var(--ink-2); }
 
 .meter-head { margin: 18px 0 0; }
@@ -128,7 +161,7 @@ svg { display: block; width: 100%; height: auto; overflow: visible; }
 
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
 .kpi { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-.kpi-v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi-v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .kpi-k { font-size: 12px; color: var(--ink-2); }
 
 .chart .grid { stroke: var(--grid); stroke-width: 1; }
@@ -150,9 +183,12 @@ td:last-child, th:last-child { text-align: right; }
   background: var(--ink); color: var(--surface); font-size: 12px;
   padding: 5px 9px; border-radius: 6px; white-space: nowrap;
 }
-.foot { font-size: 12px; color: var(--ink-2); text-align: center; margin-top: 24px; }
+.foot { font-size: 12px; color: var(--ink-2); text-align: center; margin-top: 28px; }
+.foot-brand { font-size: 14px; margin: 0 0 6px; }
+.foot-brand a { color: var(--ink); font-weight: 600; text-decoration: none; }
 code { font-size: 12px; }
 
 @media (forced-colors: active) {
   .meter .z-red, .meter .z-yellow, .meter .z-green, .chart .bar { fill: CanvasText; }
 }
+.card { scroll-margin-top: 72px; }
