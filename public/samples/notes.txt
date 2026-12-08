@@ -1,0 +1,7 @@
+Acme Analytics — internal support notes
+
+Password resets are handled from the Security page. Links expire after 30 minutes.
+Exports larger than 50,000 rows are emailed rather than downloaded directly.
+Scheduled reports go out at 08:00 workspace time.
+
+These notes are plain prose, not conversations, so the estimator will explain how to convert them.

@@ -1,0 +1,12 @@
+{
+  "_note": "Starting thresholds, in usable conversations, for supervised fine-tuning with LoRA/QLoRA on a 'domain' task. These are heuristics, not results from a study: edit them as you learn what works. Larger models are more sample-efficient, so they need fewer examples.",
+  "bands": [
+    { "maxParamsB": 3,    "label": "under 3B",  "red": 500, "green": 2000 },
+    { "maxParamsB": 15,   "label": "3B to 15B", "red": 300, "green": 1500 },
+    { "maxParamsB": 40,   "label": "15B to 40B", "red": 200, "green": 1000 },
+    { "maxParamsB": null, "label": "over 40B",  "red": 100, "green": 750 }
+  ],
+  "methodMultiplier": { "lora": 1, "full": 5 },
+  "taskMultiplier": { "style": 0.5, "domain": 1, "skill": 2 },
+  "minMedianTokens": 32
+}

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fine-Tuning Conversation Estimator</title>
+  <meta name="description" content="Estimate how many fine-tuning conversations a dataset holds and whether that is enough for your model size. Runs entirely in your browser." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>" />
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <h1>Fine-Tuning Conversation Estimator</h1>
+      <p class="lede">Upload a dataset to count the conversations you can use for fine-tuning, then see whether that is enough for your model's size.</p>
+      <p class="privacy">🔒 Your file is read in this browser tab and is never uploaded anywhere.</p>
+    </header>
+
+    <section class="card" aria-labelledby="h-data">
+      <h2 id="h-data"><span class="step">1</span> Dataset</h2>
+      <label id="drop" class="drop" tabindex="0">
+        <input id="file" type="file" accept=".jsonl,.ndjson,.json,.csv,.tsv,.txt" hidden />
+        <strong>Drop a file here</strong> or <span class="link">choose one</span>
+        <small>JSONL, JSON, CSV or TSV · chat messages, ShareGPT, instruction/output, or prompt/response columns</small>
+      </label>
+      <div class="samples">
+        <span>Or try a sample:</span>
+        <button type="button" data-sample="chat.jsonl">Chat JSONL</button>
+        <button type="button" data-sample="qa.csv">Q&amp;A CSV</button>
+        <button type="button" data-sample="sharegpt.json">ShareGPT JSON</button>
+        <button type="button" data-sample="notes.txt">Plain text</button>
+      </div>
+      <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+      <div id="detect" hidden></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-settings">
+      <h2 id="h-settings"><span class="step">2</span> Filters</h2>
+      <div class="grid">
+        <label>Minimum length (tokens)
+          <input id="minTokens" type="number" min="0" step="1" value="16" />
+        </label>
+        <label>Maximum length (tokens)
+          <input id="maxTokens" type="number" min="1" step="1" value="8192" />
+          <small>Usually your training context length.</small>
+        </label>
+        <label class="check">
+          <input id="dedupe" type="checkbox" checked /> Remove exact duplicates
+        </label>
+      </div>
+      <details class="sample-scale">
+        <summary>This file is a sample of a larger dataset</summary>
+        <label>Records in the full dataset (lines or rows)
+          <input id="fullRecords" type="number" min="0" step="1" placeholder="e.g. 250000" />
+          <small>The usable rate in this sample is applied to the full count.</small>
+        </label>
+      </details>
+    </section>
+
+    <section class="card" aria-labelledby="h-model">
+      <h2 id="h-model"><span class="step">3</span> Target model</h2>
+      <div class="grid">
+        <label>Parameters
+          <span class="param-input">
+            <input id="params" type="text" inputmode="decimal" value="7" aria-describedby="params-err" />
+            <select id="unit" aria-label="Unit"><option value="B" selected>billion</option><option value="M">million</option></select>
+          </span>
+          <small id="params-err" class="err" hidden>Enter a number such as 7, 1.5 or 350M.</small>
+        </label>
+        <label>Fine-tuning method
+          <select id="method">
+            <option value="lora" selected>LoRA / QLoRA (adapters)</option>
+            <option value="full">Full fine-tune</option>
+          </select>
+        </label>
+        <label>What you're teaching
+          <select id="task">
+            <option value="style">Tone, style or output format</option>
+            <option value="domain" selected>Domain knowledge or a specific task</option>
+            <option value="skill">A new skill or complex reasoning</option>
+          </select>
+        </label>
+      </div>
+      <div class="chips" role="group" aria-label="Common model sizes">
+        <button type="button" data-params="0.5">0.5B</button>
+        <button type="button" data-params="1">1B</button>
+        <button type="button" data-params="3">3B</button>
+        <button type="button" data-params="7">7B</button>
+        <button type="button" data-params="8">8B</button>
+        <button type="button" data-params="13">13B</button>
+        <button type="button" data-params="34">34B</button>
+        <button type="button" data-params="70">70B</button>
+      </div>
+    </section>
+
+    <section class="card results" aria-labelledby="h-results">
+      <h2 id="h-results"><span class="step">4</span> Results</h2>
+      <div id="empty" class="empty">Load a dataset to see results.</div>
+      <div id="results" hidden>
+        <div class="hero">
+          <div>
+            <div class="hero-label" id="hero-label">Usable conversations</div>
+            <div class="hero-value" id="hero-value">0</div>
+            <div class="hero-sub" id="hero-sub"></div>
+          </div>
+        </div>
+        <div id="meter"></div>
+        <p class="note">ℹ️ Larger models learn from fewer examples, so the thresholds go <em>down</em> as parameter count goes up. They are starting points, not guarantees: 1,000 clean, varied conversations beat 10,000 noisy ones.</p>
+
+        <div class="kpis" id="kpis"></div>
+
+        <h3>Conversation length</h3>
+        <div id="histogram" class="chart"></div>
+
+        <h3>Filtered out</h3>
+        <table class="drops" id="drops"></table>
+        <div id="warnings"></div>
+
+        <div class="actions">
+          <button type="button" id="dl-md">Download report (Markdown)</button>
+          <button type="button" id="dl-json">Download report (JSON)</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      Token counts use the o200k tokenizer and are approximate; other model families may count 10–20% differently.
+      Thresholds live in <code>src/config/thresholds.json</code>.
+    </footer>
+  </main>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
