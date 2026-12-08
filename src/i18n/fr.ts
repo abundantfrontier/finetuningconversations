@@ -335,6 +335,13 @@ const fr: Dict = {
   'hw.useGpu': 'Utiliser un GPU',
   'compute.rerun': 'Relancer le calcul',
   'compute.stale': 'Les réglages ont changé. Cliquez sur « Relancer le calcul » pour mettre à jour.',
+
+  // Disk space
+  'cpu.disk': 'Espace disque libre (Go)',
+  'help.disk': 'Place sur le disque pour le modèle téléchargé, la copie entraînée, les exports et les points de sauvegarde. LoRA sur un petit modèle ne demande que quelques Go ; le fine-tuning complet d’un grand modèle peut en demander des centaines.',
+  'compute.disk': 'Espace disque',
+  'disk.fits': 'Suffisant (environ {need} Go sur {have})',
+  'disk.no': 'Insuffisant : il faut environ {need} Go, vous avez {have} Go',
 };
 
 export default fr;

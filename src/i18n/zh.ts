@@ -335,6 +335,13 @@ const zh: Dict = {
   'hw.useGpu': '使用 GPU',
   'compute.rerun': '重新计算结果',
   'compute.stale': '设置已更改。点击“重新计算结果”进行更新。',
+
+  // Disk space
+  'cpu.disk': '可用磁盘空间（GB）',
+  'help.disk': '用于存放下载的模型、训练后的副本、导出文件和检查点的磁盘空间。小模型用 LoRA 只需几 GB；大模型全量微调可能需要数百 GB。',
+  'compute.disk': '磁盘空间',
+  'disk.fits': '足够（约 {need} / {have} GB）',
+  'disk.no': '不够：大约需要 {need} GB，你只有 {have} GB',
 };
 
 export default zh;

@@ -124,7 +124,7 @@ describe('rating', () => {
   });
 });
 
-import { capacity, memoryFit, trainSeconds, type Hardware } from '../src/compute';
+import { capacity, diskFit, memoryFit, trainSeconds, type Hardware } from '../src/compute';
 
 describe('hardware and time', () => {
   const cpu8: Hardware = { kind: 'cpu', cores: 8, ramGB: 16, gpu: 't4', gpus: 1 };
@@ -143,6 +143,14 @@ describe('hardware and time', () => {
   it('is much faster on a GPU and slower for full fine-tuning', () => {
     expect(capacity(1, 250, 2, 7, 'lora', a100)).toBeGreaterThan(100 * capacity(1, 250, 2, 7, 'lora', cpu8));
     expect(trainSeconds(1e6, 1, 7, 'full', a100)).toBeGreaterThan(trainSeconds(1e6, 1, 7, 'lora', a100));
+  });
+
+  it('fits the CRBDS container: Qwen3-0.6B LoRA on 3 cores, 90 GB RAM, 52 GB disk, 100 conversations in 3 hours', () => {
+    const crbds: Hardware = { kind: 'cpu', cores: 3, ramGB: 90, gpu: 't4', gpus: 1 };
+    expect(capacity(3, 101, 2, 0.6, 'lora', crbds)).toBeGreaterThan(100);
+    expect(memoryFit(0.6, 'lora', crbds).status).toBe('fits');
+    expect(diskFit(0.6, 'lora', 52).fits).toBe(true);
+    expect(diskFit(70, 'full', 52).fits).toBe(false);
   });
 
   it('checks memory, suggesting QLoRA when only 4-bit fits', () => {

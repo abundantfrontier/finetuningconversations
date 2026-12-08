@@ -46,4 +46,10 @@ export function memoryFit(paramsB: number, method: Method, h: Hardware): MemoryF
   return { status: 'no', needGB, haveGB };
 }
 
+/** Free disk needed for model files, exports and checkpoints. */
+export function diskFit(paramsB: number, method: Method, freeGB: number): { fits: boolean; needGB: number; haveGB: number } {
+  const needGB = paramsB * hw.diskBytesPerParam[method] + hw.diskOverheadGB;
+  return { fits: needGB <= freeGB, needGB, haveGB: freeGB };
+}
+
 export const DEFAULT_TOKENS_PER_CONVERSATION = hw.defaultTokensPerConversation;

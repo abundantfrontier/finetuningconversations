@@ -17,7 +17,7 @@ Everything runs in the browser. Files are never uploaded.
 - **Costa Rica Big Data School demo:** one click loads 100 conversations about CRBDS 2026
   ([`public/samples/crbds-2026.jsonl`](public/samples/crbds-2026.jsonl), facts from the
   [bigdata2026](https://github.com/abundantfrontier/bigdata2026) event data) and fills in the settings of the school's
-  Qwen3-0.6B CPU sprint: 0.6B parameters, LoRA, domain task, 16–384 tokens, CPU only (8 cores, 16 GB), 3 hours, 2 epochs.
+  Qwen3-0.6B CPU sprint: 0.6B parameters, LoRA, domain task, 16–384 tokens, CPU only (the Cyclone container: 3 cores, ~90 GB available RAM, 52 GB free disk), 3 hours, 2 epochs.
 - **Prompts to have a generative AI write a dataset:** six copy-ready prompts (fact sheet, system prompt, JSONL
   conversations, paraphrases, boundary examples, quality check) filled in with your topic and audience.
 - **Hardware and time:** choose CPU (cores, RAM) or GPU (class, count), the hours available and the epochs. The results

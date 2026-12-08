@@ -210,7 +210,7 @@ const en = {
   // Demo button
   'demo.button': 'Try the Costa Rica Big Data School demo',
   'demo.hint':
-    'Loads 100 conversations about CRBDS 2026 and fills in every setting from the school\'s fine-tuning sprint: a Qwen3-0.6B model trained with LoRA on CPUs only, in under 3 hours.',
+    'Loads 100 conversations about CRBDS 2026 and fills in every setting from the school\'s fine-tuning sprint: a Qwen3-0.6B model trained with LoRA on a 3-core CPU container (90 GB RAM, 52 GB disk), in under 3 hours.',
 
   // Generate a dataset with AI
   'gen.summary': 'No dataset yet? Prompts to have a generative AI write one',
@@ -335,6 +335,13 @@ const en = {
   'hw.useGpu': 'Use a GPU',
   'compute.rerun': 'Rerun results',
   'compute.stale': 'Settings changed. Click “Rerun results” to update.',
+
+  // Disk space
+  'cpu.disk': 'Free disk space (GB)',
+  'help.disk': 'Room on disk for the downloaded model, the trained copy, exports and checkpoints. LoRA on a small model needs only a few GB; full fine-tuning of a large model can need hundreds.',
+  'compute.disk': 'Disk space',
+  'disk.fits': 'Enough (about {need} of {have} GB)',
+  'disk.no': 'Not enough: needs about {need} GB, you have {have} GB',
 } as const;
 
 export type Key = keyof typeof en;

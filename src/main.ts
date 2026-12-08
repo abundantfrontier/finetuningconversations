@@ -1,7 +1,7 @@
 import './styles.css';
 import { attachTooltips, histogramSVG, levelLabel, meterSVG } from './charts';
 import { fmt, getLang, isLang, LANGS, setLang, t } from './i18n';
-import { capacity, DEFAULT_TOKENS_PER_CONVERSATION, memoryFit, trainSeconds, type GpuId, type Hardware } from './compute';
+import { capacity, DEFAULT_TOKENS_PER_CONVERSATION, diskFit, memoryFit, trainSeconds, type GpuId, type Hardware } from './compute';
 import { parseParams, rate, type Method, type Rating, type Task } from './rating';
 import { DROP_REASONS, project, summarize, type Settings, type Summary } from './summarize';
 import type { ColumnMapping, Conversation, Item, ParseResult } from './types';
@@ -127,8 +127,10 @@ $('demo').addEventListener('click', () => {
   ($('sample-scale') as HTMLDetailsElement).open = false;
   // The school's teams train on CPUs only and must finish in under 3 hours.
   input('useGpu').checked = false;
-  input('cores').value = '8';
-  input('ram').value = '16';
+  // The school's Cyclone Jupyter container: 3 cores (enforced), ~90 GiB available RAM, 52 GB free disk.
+  input('cores').value = '3';
+  input('ram').value = '90';
+  input('disk').value = '52';
   input('hours').value = '3';
   input('epochs').value = '2';
   syncHardwareFields();
@@ -261,7 +263,7 @@ function readModel(): { paramsB: number | null; method: Method; task: Task } {
 );
 
 // Training settings apply only when "Rerun results" is clicked.
-const TRAINING_FIELDS = ['useGpu', 'cores', 'ram', 'gpu', 'gpus', 'hours', 'epochs'];
+const TRAINING_FIELDS = ['useGpu', 'cores', 'ram', 'disk', 'gpu', 'gpus', 'hours', 'epochs'];
 TRAINING_FIELDS.forEach((id) =>
   $(id).addEventListener('input', () => {
     syncHardwareFields();
@@ -290,7 +292,7 @@ function syncHardwareFields() {
   document.querySelectorAll<HTMLElement>('.hw-gpu').forEach((el) => (el.hidden = !gpu));
 }
 
-function readHardware(): { hw: Hardware; hours: number; epochs: number } {
+function readHardware(): { hw: Hardware; diskGB: number; hours: number; epochs: number } {
   const num = (id: string, d: number, min: number) => {
     const v = parseFloat(input(id).value);
     return Number.isFinite(v) && v >= min ? v : d;
@@ -303,6 +305,7 @@ function readHardware(): { hw: Hardware; hours: number; epochs: number } {
       gpu: $<HTMLSelectElement>('gpu').value as GpuId,
       gpus: Math.round(num('gpus', 1, 1)),
     },
+    diskGB: num('disk', 100, 1),
     hours: num('hours', 3, 0.01),
     epochs: num('epochs', 2, 0.1),
   };
@@ -324,7 +327,7 @@ function renderCompute(model: ReturnType<typeof readModel>, data: { usable: numb
   const box = $('compute-kpis');
   const text = $('compute-text');
   if (!model.paramsB) { box.innerHTML = ''; text.innerHTML = ''; return null; }
-  const { hw, hours, epochs } = appliedHardware;
+  const { hw, hours, epochs, diskGB } = appliedHardware;
   const tokensPerConv = data && data.meanTokens ? data.meanTokens : DEFAULT_TOKENS_PER_CONVERSATION;
   const cap = capacity(hours, tokensPerConv, epochs, model.paramsB, model.method, hw);
   const mem = memoryFit(model.paramsB, model.method, hw);
@@ -347,6 +350,8 @@ function renderCompute(model: ReturnType<typeof readModel>, data: { usable: numb
   }
   tiles.push(['compute.capacity', fmt(cap), '']);
   tiles.push(['compute.memory', `<span class="${memCls}">${memIcon} ${esc(memText)}</span>`, 'small']);
+  const disk = diskFit(model.paramsB, model.method, diskGB);
+  tiles.push(['compute.disk', `<span class="${disk.fits ? 'status-yes' : 'status-no'}">${disk.fits ? '✓' : '✕'} ${esc(t(disk.fits ? 'disk.fits' : 'disk.no', { need: gb(disk.needGB), have: gb(disk.haveGB) }))}</span>`, 'small']);
   box.innerHTML = tiles.map(([k, v, cls]) => `<div class="kpi"><div class="kpi-v ${cls}">${v}</div><div class="kpi-k">${esc(t(k))}</div></div>`).join('');
   lines.unshift(t('compute.summary', { tokens: fmt(tokensPerConv), epochs: fmt(epochs), hardware, capacity: fmt(cap), time: duration(hours * 3600) }));
   text.innerHTML = lines.map((l, i) => `<p class="${i ? 'callout' : 'explain'}">${esc(l)}</p>`).join('');
@@ -362,7 +367,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-params]').forEach((b) =>
 );
 
 /** Keep settings (never data) in the URL hash so a setup can be shared. */
-const PERSIST = ['minTokens', 'maxTokens', 'fullRecords', 'params', 'unit', 'method', 'task', 'cores', 'ram', 'gpu', 'gpus', 'hours', 'epochs'];
+const PERSIST = ['minTokens', 'maxTokens', 'fullRecords', 'params', 'unit', 'method', 'task', 'cores', 'ram', 'disk', 'gpu', 'gpus', 'hours', 'epochs'];
 function persist() {
   const q = new URLSearchParams();
   for (const id of PERSIST) q.set(id, input(id).value);
