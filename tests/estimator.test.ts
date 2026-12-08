@@ -123,3 +123,31 @@ describe('rating', () => {
     expect(parseParams('abc', 'B')).toBeNull();
   });
 });
+
+import { capacity, memoryFit, trainSeconds, type Hardware } from '../src/compute';
+
+describe('hardware and time', () => {
+  const cpu8: Hardware = { kind: 'cpu', cores: 8, ramGB: 16, gpu: 't4', gpus: 1 };
+  const a100: Hardware = { kind: 'gpu', cores: 8, ramGB: 16, gpu: 'a100', gpus: 1 };
+
+  it('matches the sprint guide: one step of 8 conversations (~2,000 tokens) on 8 cores takes about a minute', () => {
+    const s = trainSeconds(2000, 1, 0.6, 'lora', cpu8);
+    expect(s).toBeGreaterThan(40);
+    expect(s).toBeLessThan(90);
+  });
+
+  it('fits a 250-conversation, 2-epoch Qwen3-0.6B run into 1.5 hours on 8 cores', () => {
+    expect(capacity(1.5, 250, 2, 0.6, 'lora', cpu8)).toBeGreaterThanOrEqual(250);
+  });
+
+  it('is much faster on a GPU and slower for full fine-tuning', () => {
+    expect(capacity(1, 250, 2, 7, 'lora', a100)).toBeGreaterThan(100 * capacity(1, 250, 2, 7, 'lora', cpu8));
+    expect(trainSeconds(1e6, 1, 7, 'full', a100)).toBeGreaterThan(trainSeconds(1e6, 1, 7, 'lora', a100));
+  });
+
+  it('checks memory, suggesting QLoRA when only 4-bit fits', () => {
+    expect(memoryFit(0.6, 'lora', cpu8).status).toBe('fits');
+    expect(memoryFit(13, 'lora', { ...a100, gpu: 't4' }).status).toBe('qlora');
+    expect(memoryFit(70, 'full', a100).status).toBe('no');
+  });
+});

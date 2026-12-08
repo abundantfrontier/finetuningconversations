@@ -181,8 +181,57 @@
       </div>
     </section>
 
+    <section class="card" aria-labelledby="h-compute">
+      <h2 id="h-compute"><span class="step">4</span> <span data-i18n="step.compute">Training hardware and time</span></h2>
+      <p class="section-intro" data-i18n="compute.intro"></p>
+      <div class="grid">
+        <div class="field">
+          <label for="hw" data-i18n="hw.label">Hardware</label>
+          <select id="hw">
+            <option value="cpu" selected data-i18n="hw.cpu">CPU only</option>
+            <option value="gpu" data-i18n="hw.gpu">GPU</option>
+          </select>
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.hw"></p></details>
+        </div>
+        <div class="field hw-cpu">
+          <label for="cores" data-i18n="cpu.cores">CPU cores</label>
+          <input id="cores" type="number" min="1" step="1" value="8" />
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.cores"></p></details>
+        </div>
+        <div class="field hw-cpu">
+          <label for="ram" data-i18n="cpu.ram">Memory (RAM, GB)</label>
+          <input id="ram" type="number" min="1" step="1" value="16" />
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.ram"></p></details>
+        </div>
+        <div class="field hw-gpu" hidden>
+          <label for="gpu" data-i18n="gpu.type">GPU type</label>
+          <select id="gpu">
+            <option value="t4" data-i18n="gpu.t4">T4</option>
+            <option value="rtx" selected data-i18n="gpu.rtx">RTX 4090</option>
+            <option value="a100" data-i18n="gpu.a100">A100</option>
+            <option value="h100" data-i18n="gpu.h100">H100</option>
+          </select>
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.gpu"></p></details>
+        </div>
+        <div class="field hw-gpu" hidden>
+          <label for="gpus" data-i18n="gpu.count">Number of GPUs</label>
+          <input id="gpus" type="number" min="1" max="64" step="1" value="1" />
+        </div>
+        <div class="field">
+          <label for="hours" data-i18n="time.label">Time available (hours)</label>
+          <input id="hours" type="number" min="0.1" step="0.5" value="3" />
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.time"></p></details>
+        </div>
+        <div class="field">
+          <label for="epochs" data-i18n="epochs.label">Epochs</label>
+          <input id="epochs" type="number" min="1" max="20" step="1" value="2" />
+          <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.epochs"></p></details>
+        </div>
+      </div>
+    </section>
+
     <section class="card results" aria-labelledby="h-results">
-      <h2 id="h-results"><span class="step">4</span> <span data-i18n="step.results">Results</span></h2>
+      <h2 id="h-results"><span class="step">5</span> <span data-i18n="step.results">Results</span></h2>
       <div id="empty" class="empty" hidden></div>
       <div id="results">
         <div class="hero" id="hero" hidden>
@@ -194,6 +243,11 @@
         <div id="meter"></div>
         <p class="note" data-i18n="meter.note"></p>
         <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n-html="help.meterHtml"></p></details>
+
+        <h3 data-i18n="compute.title">Training time</h3>
+        <div class="kpis" id="compute-kpis"></div>
+        <div id="compute-text"></div>
+        <details class="help"><summary data-i18n="help.toggle"></summary><p data-i18n="help.computeResults"></p></details>
 
         <div id="data-results" hidden>
         <div class="kpis" id="kpis"></div>

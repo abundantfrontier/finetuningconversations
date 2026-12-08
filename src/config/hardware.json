@@ -1,0 +1,14 @@
+{
+  "_note": "Rough sustained training speeds (TFLOPS actually achieved, not the advertised peak). CPU is calibrated to the CRBDS Qwen3-0.6B sprint guide: LoRA with 8 cores, 8 conversations (~2,000 tokens) per step, ~60 s/step. GPU values assume typical Hugging Face efficiency (~10-25% of peak). Estimates can be off by 2-3x; a short test run gives the real number.",
+  "cpuTflopsPerCore": 0.01,
+  "gpus": {
+    "t4":   { "vramGB": 16, "tflops": 8 },
+    "rtx":  { "vramGB": 24, "tflops": 30 },
+    "a100": { "vramGB": 80, "tflops": 90 },
+    "h100": { "vramGB": 80, "tflops": 200 }
+  },
+  "multiGpuEfficiency": 0.85,
+  "flopsPerParamPerToken": { "lora": 4, "full": 6 },
+  "bytesPerParam": { "loraGpu": 2.4, "qloraGpu": 0.8, "loraCpu": 4.8, "full": 16 },
+  "defaultTokensPerConversation": 250
+}

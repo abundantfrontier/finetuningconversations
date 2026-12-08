@@ -271,3 +271,11 @@ details.gen > p { font-size: 14px; margin: 6px 0 12px; }
 [dir="rtl"] .param-input, [dir="rtl"] .bar-tools { direction: rtl; }
 svg[direction="ltr"] { direction: ltr; }
 h2, h3 { scroll-margin-top: 80px; }
+
+.meter .limit { stroke: var(--ink-2); stroke-width: 2; stroke-dasharray: 4 3; }
+.meter .limit-label { fill: var(--ink-2); font-size: 12px; font-weight: 500; }
+.kpi .status-yes { color: var(--good-text, #006c10); }
+.kpi .status-no { color: var(--critical); }
+:root[data-theme="dark"] .kpi .status-yes { color: #53c556; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .kpi .status-yes { color: #53c556; } }
+.kpi-v.small { font-size: 15px; line-height: 1.35; }

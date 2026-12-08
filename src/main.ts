@@ -1,6 +1,7 @@
 import './styles.css';
 import { attachTooltips, histogramSVG, levelLabel, meterSVG } from './charts';
 import { fmt, getLang, isLang, LANGS, setLang, t } from './i18n';
+import { capacity, DEFAULT_TOKENS_PER_CONVERSATION, memoryFit, trainSeconds, type GpuId, type Hardware } from './compute';
 import { parseParams, rate, type Method, type Rating, type Task } from './rating';
 import { DROP_REASONS, project, summarize, type Settings, type Summary } from './summarize';
 import type { ColumnMapping, Conversation, Item, ParseResult } from './types';
@@ -112,7 +113,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-sample]').forEach((b) =>
 
 /**
  * Demo: 100 conversations about the Costa Rica Big Data School 2026, with the settings
- * from the school's Qwen3-0.6B CPU sprint (LoRA, MAX_LEN 384).
+ * from the school's Qwen3-0.6B CPU sprint (LoRA, MAX_LEN 384, CPUs only, under 3 hours).
  */
 $('demo').addEventListener('click', () => {
   input('params').value = '0.6';
@@ -124,6 +125,13 @@ $('demo').addEventListener('click', () => {
   input('dedupe').checked = true;
   input('fullRecords').value = '';
   ($('sample-scale') as HTMLDetailsElement).open = false;
+  // The school's teams train on CPUs only and must finish in under 3 hours.
+  $<HTMLSelectElement>('hw').value = 'cpu';
+  input('cores').value = '8';
+  input('ram').value = '16';
+  input('hours').value = '3';
+  input('epochs').value = '2';
+  syncHardwareFields();
   persist();
   scrollToResults = true;
   loadSample('crbds-2026.jsonl');
@@ -247,9 +255,78 @@ function readModel(): { paramsB: number | null; method: Method; task: Task } {
   return { paramsB, method: $<HTMLSelectElement>('method').value as Method, task: $<HTMLSelectElement>('task').value as Task };
 }
 
-['minTokens', 'maxTokens', 'dedupe', 'fullRecords', 'params', 'unit', 'method', 'task'].forEach((id) =>
-  $(id).addEventListener('input', () => { persist(); render(); }),
+['minTokens', 'maxTokens', 'dedupe', 'fullRecords', 'params', 'unit', 'method', 'task', 'hw', 'cores', 'ram', 'gpu', 'gpus', 'hours', 'epochs'].forEach((id) =>
+  $(id).addEventListener('input', () => { syncHardwareFields(); persist(); render(); }),
 );
+
+function syncHardwareFields() {
+  const gpu = $<HTMLSelectElement>('hw').value === 'gpu';
+  document.querySelectorAll<HTMLElement>('.hw-cpu').forEach((el) => (el.hidden = gpu));
+  document.querySelectorAll<HTMLElement>('.hw-gpu').forEach((el) => (el.hidden = !gpu));
+}
+
+function readHardware(): { hw: Hardware; hours: number; epochs: number } {
+  const num = (id: string, d: number, min: number) => {
+    const v = parseFloat(input(id).value);
+    return Number.isFinite(v) && v >= min ? v : d;
+  };
+  return {
+    hw: {
+      kind: $<HTMLSelectElement>('hw').value === 'gpu' ? 'gpu' : 'cpu',
+      cores: num('cores', 8, 1),
+      ramGB: num('ram', 16, 1),
+      gpu: $<HTMLSelectElement>('gpu').value as GpuId,
+      gpus: Math.round(num('gpus', 1, 1)),
+    },
+    hours: num('hours', 3, 0.01),
+    epochs: num('epochs', 2, 0.1),
+  };
+}
+
+function duration(seconds: number): string {
+  if (seconds < 60) return t('dur.lessMinute');
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return t('dur.minutes', { m: fmt(mins) });
+  if (mins < 48 * 60) return t('dur.hours', { h: fmt(Math.floor(mins / 60)), m: fmt(mins % 60) });
+  return t('dur.days', { d: fmt(Math.round(mins / 1440)) });
+}
+
+/**
+ * Training-time panel. Returns the most conversations that fit in the time available,
+ * which the meter shows as a dashed line.
+ */
+function renderCompute(model: ReturnType<typeof readModel>, data: { usable: number; totalTokens: number; meanTokens: number } | null): number | null {
+  const box = $('compute-kpis');
+  const text = $('compute-text');
+  if (!model.paramsB) { box.innerHTML = ''; text.innerHTML = ''; return null; }
+  const { hw, hours, epochs } = readHardware();
+  const tokensPerConv = data && data.meanTokens ? data.meanTokens : DEFAULT_TOKENS_PER_CONVERSATION;
+  const cap = capacity(hours, tokensPerConv, epochs, model.paramsB, model.method, hw);
+  const mem = memoryFit(model.paramsB, model.method, hw);
+  const hardware = hw.kind === 'cpu'
+    ? t('hwname.cpu', { n: fmt(hw.cores) })
+    : t('hwname.gpu', { n: fmt(hw.gpus), gpu: t(`gpushort.${hw.gpu}`) });
+  const gb = (n: number) => new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
+  const memText = t(`mem.${mem.status}`, { need: gb(mem.needGB), have: gb(mem.haveGB) });
+  const memIcon = mem.status === 'fits' ? '✓' : mem.status === 'qlora' ? '!' : '✕';
+  const memCls = mem.status === 'fits' ? 'status-yes' : mem.status === 'no' ? 'status-no' : '';
+
+  const tiles: [string, string, string][] = [];
+  const lines: string[] = [];
+  if (data) {
+    const secs = trainSeconds(data.totalTokens, epochs, model.paramsB, model.method, hw);
+    const fits = secs <= hours * 3600;
+    tiles.push(['compute.time', esc(duration(secs)), '']);
+    tiles.push(['compute.fits', `<span class="${fits ? 'status-yes' : 'status-no'}">${fits ? '✓' : '✕'} ${esc(t(fits ? 'compute.yes' : 'compute.no'))}</span>`, '']);
+    if (!fits) lines.push(t('compute.over', { usable: fmt(data.usable), need: duration(secs), time: duration(hours * 3600) }));
+  }
+  tiles.push(['compute.capacity', fmt(cap), '']);
+  tiles.push(['compute.memory', `<span class="${memCls}">${memIcon} ${esc(memText)}</span>`, 'small']);
+  box.innerHTML = tiles.map(([k, v, cls]) => `<div class="kpi"><div class="kpi-v ${cls}">${v}</div><div class="kpi-k">${esc(t(k))}</div></div>`).join('');
+  lines.unshift(t('compute.summary', { tokens: fmt(tokensPerConv), epochs: fmt(epochs), hardware, capacity: fmt(cap), time: duration(hours * 3600) }));
+  text.innerHTML = lines.map((l, i) => `<p class="${i ? 'callout' : 'explain'}">${esc(l)}</p>`).join('');
+  return cap;
+}
 document.querySelectorAll<HTMLButtonElement>('[data-params]').forEach((b) =>
   b.addEventListener('click', () => {
     input('params').value = b.dataset.params!;
@@ -260,7 +337,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-params]').forEach((b) =>
 );
 
 /** Keep settings (never data) in the URL hash so a setup can be shared. */
-const PERSIST = ['minTokens', 'maxTokens', 'fullRecords', 'params', 'unit', 'method', 'task'];
+const PERSIST = ['minTokens', 'maxTokens', 'fullRecords', 'params', 'unit', 'method', 'task', 'hw', 'cores', 'ram', 'gpu', 'gpus', 'hours', 'epochs'];
 function persist() {
   const q = new URLSearchParams();
   for (const id of PERSIST) q.set(id, input(id).value);
@@ -294,12 +371,13 @@ function renderGuide(model: ReturnType<typeof readModel>) {
   $('data-results').hidden = true;
   $('guide-title').hidden = false;
   lastReport = null;
+  const limit = renderCompute(model, null);
   if (!model.paramsB) {
     $('meter').innerHTML = `<p class="callout">${esc(t('meter.needParams'))}</p>`;
     return;
   }
   const r = rate(0, model.paramsB, model.method, model.task, Infinity);
-  $('meter').innerHTML = meterSVG(null, r) + `<p class="explain">${esc(t('guide.text', {
+  $('meter').innerHTML = meterSVG(null, r, limit) + `<p class="explain">${esc(t('guide.text', {
     method: t(model.method === 'lora' ? 'method.loraShort' : 'method.fullShort'),
     size: sizeText(model.paramsB),
     red: fmt(r.red),
@@ -331,6 +409,9 @@ function render() {
     : t('hero.sub', { found: fmt(s.found), records: fmt(loaded.parse.records) });
 
   const rating = model.paramsB ? rate(count, model.paramsB, model.method, model.task, s.medianTokens) : null;
+  // Training time scales with the full (projected) dataset.
+  const scale = s.usable ? count / s.usable : 1;
+  const limit = renderCompute(model, { usable: count, totalTokens: s.totalTokens * scale, meanTokens: s.meanTokens });
   if (rating) {
     const explain = t(`explain.${rating.level}`, {
       method: t(model.method === 'lora' ? 'method.loraShort' : 'method.fullShort'),
@@ -338,8 +419,13 @@ function render() {
       red: fmt(rating.red),
       green: fmt(rating.green),
     });
-    $('meter').innerHTML = meterSVG(count, rating) +
-      `<p class="explain">${esc(explain)}</p>` +
+    let capped = '';
+    if (limit !== null && limit < count) {
+      const cr = rate(limit, model.paramsB!, model.method, model.task, s.medianTokens);
+      capped = `<p class="callout">${esc(t('compute.cappedRating', { n: fmt(limit), label: levelLabel(cr.level) }))}</p>`;
+    }
+    $('meter').innerHTML = meterSVG(count, rating, limit) +
+      `<p class="explain">${esc(explain)}</p>` + capped +
       (rating.downgraded ? `<p class="callout">${esc(t('rating.downgraded', { median: fmt(s.medianTokens), min: fmt(rating.minMedianTokens) }))}</p>` : '');
   } else {
     $('meter').innerHTML = `<p class="callout">${esc(t('meter.needParams'))}</p>`;
@@ -438,6 +524,7 @@ $('dl-md').addEventListener('click', () => {
 // ---------- start ----------
 
 const startLang = restore();
+syncHardwareFields();
 setTheme((document.documentElement.dataset.theme as Theme) ?? 'light');
 setLang(startLang);
 langSelect.value = startLang;

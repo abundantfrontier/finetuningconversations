@@ -8,8 +8,8 @@ export const levelLabel = (l: Level) => t(`level.${l}`);
 
 /** Horizontal red / yellow / green meter on a log scale, with a marker at the count. */
 /** With count = null the meter is a guide: the zones and thresholds, no marker. */
-export function meterSVG(count: number | null, r: Rating): string {
-  const W = 640, H = 92, padX = 14, barY = 40, barH = 16, gap = 2;
+export function meterSVG(count: number | null, r: Rating, limit: number | null = null): string {
+  const W = 640, H = limit === null ? 92 : 112, padX = 14, barY = 40, barH = 16, gap = 2;
   const lo = Math.max(1, Math.round(r.red / 5));
   const hi = Math.max(r.green * 5, lo * 10);
   const x = (v: number) => {
@@ -30,9 +30,17 @@ export function meterSVG(count: number | null, r: Rating): string {
   const ticks = [r.red, r.green].map((v) =>
     `<line class="tick" x1="${x(v)}" x2="${x(v)}" y1="${barY + barH + 2}" y2="${barY + barH + 8}" />
      <text class="tick-label" x="${x(v)}" y="${barY + barH + 22}" text-anchor="middle">${fmt(v)}</text>`).join('');
+  // Dashed line: the most conversations that can be trained in the time available.
+  let limitMark = '';
+  if (limit !== null) {
+    const lx = x(limit);
+    const la = lx < 80 ? 'start' : lx > W - 80 ? 'end' : 'middle';
+    limitMark = `<line class="limit" x1="${lx}" x2="${lx}" y1="${barY - 6}" y2="${barY + barH + 30}" />
+      <text class="limit-label" x="${lx}" y="${barY + barH + 44}" text-anchor="${la}">⏱ ${esc(t('compute.limit'))} ≈ ${limit > hi ? '≥ ' : ''}${fmt(limit)}</text>`;
+  }
   if (count === null) {
     return `<svg class="meter" viewBox="0 0 ${W} ${H}" role="img" direction="ltr"
-      aria-label="${esc(zones.map((z) => z[3]).join('. '))}">${segs}${ticks}</svg>`;
+      aria-label="${esc(zones.map((z) => z[3]).join('. '))}">${segs}${ticks}${limitMark}</svg>`;
   }
 
   const mx = x(count);
@@ -50,7 +58,7 @@ export function meterSVG(count: number | null, r: Rating): string {
     </div>
     <svg class="meter" viewBox="0 0 ${W} ${H}" role="img" direction="ltr"
       aria-label="${esc(t('meter.aria', { count: fmt(count), label, red: fmt(r.red), green: fmt(r.green) }))}">
-      ${segs}${ticks}${marker}
+      ${segs}${ticks}${limitMark}${marker}
     </svg>`;
 }
 
